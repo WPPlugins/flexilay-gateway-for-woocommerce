@@ -363,12 +363,37 @@ class ErrorBoundary extends el.Component {
     var _a = useState(null), data = _a[0], setData = _a[1];
     var _b = useState(null), err = _b[0], setErr = _b[1];
     var _c = useState(false), loading = _c[0], setLoading = _c[1];
+    var _d = useState({ docs: {} }), legal = _d[0], setLegal = _d[1];
 
     function load(){
       setLoading(true);
       setErr(null);
-      fetchJSON('/status')
-        .then(function(res){ setData(res); setLoading(false); })
+      Promise.all([
+        fetchJSON('/status'),
+        fetchJSON('/settings').catch(function(){ return null; })
+      ])
+        .then(function(results){
+          var res = results[0];
+          var settingsRes = results[1];
+          setData(res);
+          try {
+            var s = settingsRes && settingsRes.settings ? settingsRes.settings : (settingsRes && settingsRes.ok && settingsRes.data && settingsRes.data.settings ? settingsRes.data.settings : null);
+            if (! (s && Array.isArray(s.acceptedDocs))) {
+              var k = 'flexilayAcceptedDocs:' + (cfg.shopDomain || '');
+              var raw = window.localStorage ? window.localStorage.getItem(k) : null;
+              if (raw) {
+                var arr = JSON.parse(raw);
+                if (Array.isArray(arr)) s = Object.assign({}, s || {}, { acceptedDocs: arr });
+              }
+            }
+            if (s && Array.isArray(s.acceptedDocs)) {
+              var map = {};
+              s.acceptedDocs.forEach(function(id){ map[id] = true; });
+              setLegal({ docs: map });
+            }
+          } catch(_) {}
+          setLoading(false);
+        })
         .catch(function(e){ setErr(String(e && e.message ? e.message : e)); setLoading(false); });
     }
 
@@ -389,8 +414,30 @@ class ErrorBoundary extends el.Component {
       return false;
     }
 
+    function merchantMissing(obj){
+      if (!obj || typeof obj !== 'object') return false;
+      var parts = [];
+      ['error', 'message', 'msg', 'detail', 'details', 'raw'].forEach(function(k){
+        if (obj[k] != null) parts.push(String(obj[k]));
+      });
+      var hay = parts.join(' | ').toLowerCase();
+      return hay.indexOf('merchant not found') >= 0 || hay.indexOf('not found') >= 0;
+    }
+
+    function acceptedCount(){
+      var d = (legal && legal.docs) ? legal.docs : {};
+      var n = 0;
+      ['merchant-terms','merchant-msa','privacy-policy'].forEach(function(id){ if (d[id]) n++; });
+      return n;
+    }
+
     var stripeConnected = hasTruthyKey(data, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
-    var onboardingComplete = hasTruthyKey(data, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']);
+    var step1Complete = merchantMissing(data)
+      ? false
+      : hasTruthyKey(data, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered']);
+    var legalsComplete = acceptedCount() === 3;
+    var onboardingComplete = hasTruthyKey(data, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) ||
+      (step1Complete && stripeConnected && legalsComplete);
 
     function goOnboarding(){
       window.location.href = (window.ajaxurl ? window.ajaxurl.replace('/admin-ajax.php','') : '') + '/admin.php?page=flexilay-onboarding';

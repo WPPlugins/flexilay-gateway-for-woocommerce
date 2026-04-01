@@ -106,6 +106,18 @@ final class Flexilay_Woo_Rest_Proxy {
 
 	public static function status( WP_REST_Request $req ) {
 		$out = Flexilay_Woo_Node_Client::request( 'GET', '/api/merchant/status', array(), 'wp-admin' );
+
+		if ( ! is_array( $out ) ) {
+			$out = array( 'ok' => false, 'error' => 'invalid_status_response' );
+		}
+
+		$api_key = trim( (string) Flexilay_Woo_Options::get_api_key() );
+		if ( $api_key !== '' ) {
+			$out['hasApiKey']    = true;
+			$out['apiKeyPresent'] = true;
+			$out['paired']       = true;
+		}
+
 		return rest_ensure_response( $out );
 	}
 
@@ -277,8 +289,19 @@ public static function onboarding_complete( WP_REST_Request $req ) {
 		}
 
 		// Persist apiKey if returned; otherwise clear any stale local key.
+		$api_key = '';
 		if ( ! empty( $data['apiKey'] ) && is_string( $data['apiKey'] ) ) {
-			Flexilay_Woo_Options::set( 'api_key', sanitize_text_field( $data['apiKey'] ) );
+			$api_key = (string) $data['apiKey'];
+		} elseif ( ! empty( $data['data']['apiKey'] ) && is_string( $data['data']['apiKey'] ) ) {
+			$api_key = (string) $data['data']['apiKey'];
+		} elseif ( ! empty( $data['merchant']['apiKey'] ) && is_string( $data['merchant']['apiKey'] ) ) {
+			$api_key = (string) $data['merchant']['apiKey'];
+		}
+
+		if ( $api_key !== '' ) {
+			Flexilay_Woo_Options::set( 'api_key', sanitize_text_field( $api_key ) );
+			$data['apiKey'] = $api_key;
+			$data['paired'] = true;
 		} else {
 			Flexilay_Woo_Options::set( 'api_key', '' );
 		}
