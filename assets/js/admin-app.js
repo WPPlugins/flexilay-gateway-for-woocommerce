@@ -178,7 +178,7 @@ class ErrorBoundary extends el.Component {
       return savedAcceptedCount() === LEGALS.length;
     }
 
-    function saveAcceptance(){
+function saveAcceptance(){
   if (!base) {
     setErr('FlexiLay API Base URL is not configured.');
     return;
@@ -190,35 +190,75 @@ class ErrorBoundary extends el.Component {
   var d = (legal && legal.docs) ? legal.docs : {};
   var accepted = LEGALS.filter(function(x){ return !!d[x.id]; }).map(function(x){ return x.id; });
 
-  // First persist accepted docs into settings
+  if (accepted.length !== LEGALS.length) {
+    setSavingLegal(false);
+    setErr('All legal documents must be accepted before saving.');
+    return;
+  }
+
+  var currentSettings =
+    (settingsRes && settingsRes.settings)
+      ? settingsRes.settings
+      : (settingsRes && settingsRes.ok && settingsRes.data && settingsRes.data.settings
+          ? settingsRes.data.settings
+          : {});
+
+  var mergedSettings = Object.assign({}, currentSettings, {
+    acceptedDocs: accepted
+  });
+
+  function responseAcceptedCount(res){
+    try {
+      var s = res && res.settings ? res.settings : (res && res.ok && res.data && res.data.settings ? res.data.settings : null);
+      return (s && Array.isArray(s.acceptedDocs)) ? s.acceptedDocs.length : 0;
+    } catch(_) {
+      return 0;
+    }
+  }
+
   fetchJSON('/settings', {
     method: 'POST',
     data: {
-      settings: {
-        acceptedDocs: accepted
-      }
+      settings: mergedSettings
     }
   })
-    .then(function(){
-      // Then mark onboarding complete
+    .then(function(settingsSaveRes){
+      if (responseAcceptedCount(settingsSaveRes) !== LEGALS.length) {
+        throw new Error('FlexiLay did not persist the legal acceptance server-side. The backend must save acceptedDocs before onboarding can complete.');
+      }
+
       return fetchJSON('/onboarding/complete', {
         method: 'POST',
-        data: { acceptedDocs: accepted }
+        data: {
+          acceptedDocs: accepted
+        }
       });
     })
-    .then(function(res){
-      setSavingLegal(false);
+    .then(function(onboardingRes){
+      if (onboardingRes && onboardingRes.ok === false) {
+        throw new Error(onboardingRes.error || onboardingRes.message || 'FlexiLay could not complete onboarding after legal acceptance was submitted.');
+      }
 
       var map = {};
       accepted.forEach(function(id){ map[id] = true; });
       setLegal({ docs: map });
 
-      refreshSettings();
-      refreshStatus();
+      return Promise.all([
+        refreshSettings(),
+        refreshStatus()
+      ]);
+    })
+    .then(function(results){
+      var refreshedSettings = results && results[0] ? results[0] : null;
+      if (responseAcceptedCount(refreshedSettings) !== LEGALS.length) {
+        throw new Error('Legal acceptance was submitted, but FlexiLay did not return the saved documents. The server still needs to persist acceptedDocs.');
+      }
+      setSavingLegal(false);
     })
     .catch(function(e){
       setSavingLegal(false);
       setErr(String(e && e.message ? e.message : e));
+      try { console.error('Save Acceptance failed:', e); } catch(_) {}
     });
 }
 

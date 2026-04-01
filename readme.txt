@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gat
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.2.6.5
+Stable tag: 1.2.6.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,11 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.2.6.6 =
+* Improved legal acceptance save validation in the WooCommerce admin.
+* Shows a clear error when FlexiLay accepts the request but does not persist acceptedDocs server-side.
+* Version bump for admin onboarding diagnostics.
 
 = 1.2.6.5 =
 * Fix onboarding completing before legal documents are saved
