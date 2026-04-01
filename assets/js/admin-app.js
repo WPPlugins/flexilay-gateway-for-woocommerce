@@ -161,38 +161,66 @@ class ErrorBoundary extends el.Component {
       return n;
     }
 
+    function savedAcceptedCount(){
+      try {
+        var s = settingsRes && settingsRes.settings ? settingsRes.settings : (settingsRes && settingsRes.ok && settingsRes.data && settingsRes.data.settings ? settingsRes.data.settings : null);
+        return (s && Array.isArray(s.acceptedDocs)) ? s.acceptedDocs.length : 0;
+      } catch(_) {
+        return 0;
+      }
+    }
+
     function allAccepted(){
       return acceptedCount() === LEGALS.length;
     }
 
-    function saveAcceptance(){
-      if (!base) {
-        setErr('FlexiLay API Base URL is not configured.');
-        return;
-      }
-
-      setSavingLegal(true);
-      setErr(null);
-
-      var d = (legal && legal.docs) ? legal.docs : {};
-      var accepted = LEGALS.filter(function(x){ return !!d[x.id]; }).map(function(x){ return x.id; });
-
-      // Canonical server endpoint (via WP REST proxy): POST /onboarding/complete with acceptedDocs
-      fetchJSON('/onboarding/complete', { method:'POST', data:{ acceptedDocs: accepted } })
-        .then(function(res){
-          setSavingLegal(false);
-          // update local state immediately
-          var map = {};
-          accepted.forEach(function(id){ map[id]=true; });
-          setLegal({ docs: map });
-          refreshSettings();
-          refreshStatus();
-        })
-        .catch(function(e){
-          setSavingLegal(false);
-          setErr(String(e && e.message ? e.message : e));
-        });
+    function savedAllAccepted(){
+      return savedAcceptedCount() === LEGALS.length;
     }
+
+    function saveAcceptance(){
+  if (!base) {
+    setErr('FlexiLay API Base URL is not configured.');
+    return;
+  }
+
+  setSavingLegal(true);
+  setErr(null);
+
+  var d = (legal && legal.docs) ? legal.docs : {};
+  var accepted = LEGALS.filter(function(x){ return !!d[x.id]; }).map(function(x){ return x.id; });
+
+  // First persist accepted docs into settings
+  fetchJSON('/settings', {
+    method: 'POST',
+    data: {
+      settings: {
+        acceptedDocs: accepted
+      }
+    }
+  })
+    .then(function(){
+      // Then mark onboarding complete
+      return fetchJSON('/onboarding/complete', {
+        method: 'POST',
+        data: { acceptedDocs: accepted }
+      });
+    })
+    .then(function(res){
+      setSavingLegal(false);
+
+      var map = {};
+      accepted.forEach(function(id){ map[id] = true; });
+      setLegal({ docs: map });
+
+      refreshSettings();
+      refreshStatus();
+    })
+    .catch(function(e){
+      setSavingLegal(false);
+      setErr(String(e && e.message ? e.message : e));
+    });
+}
 
     function hasTruthyKey(obj, keys){
       if (!obj || typeof obj !== 'object') return false;
@@ -224,7 +252,8 @@ class ErrorBoundary extends el.Component {
       ? false
       : hasTruthyKey(status, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered', 'localApiKeyPresent']) ||
         !!(pair && pair.ok && (pair.apiKey || pair.paired || pair.registered));
-    var legalsComplete = merchantMissing(status) ? false : allAccepted();
+    var legalsComplete = merchantMissing(status) ? false : savedAllAccepted();
+    var legalsPendingSave = !merchantMissing(status) && allAccepted() && !savedAllAccepted();
     var onboardingComplete = merchantMissing(status)
       ? false
       : (hasTruthyKey(status, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) ||
@@ -295,15 +324,14 @@ class ErrorBoundary extends el.Component {
         h('div', { className:'flexilay-hero-top' },
           h('div', { className:'flexilay-hero-title' }, 'Setup Progress'),
           h('div', { className:'flexilay-hero-pills' },
-            StepPill(onboardingComplete ? 'Onboarding complete' : 'Onboarding incomplete', onboardingComplete),
-            StepPill(stripeConnected ? 'Stripe connected' : 'Stripe not connected', stripeConnected),
-            StepPill(legalsComplete ? 'Legals accepted' : (acceptedCount() + ' / ' + LEGALS.length + ' accepted'), legalsComplete)
-          )
+  StepPill(onboardingComplete ? 'Onboarding Complete' : 'Onboarding Incomplete', onboardingComplete),
+  StepPill(stripeConnected ? 'Stripe Connected' : 'Stripe Not Connected', stripeConnected)
+)
         ),
         h('div', { className:'flexilay-steps' },
           StepCard(1, 'Register & Pair', 'Create/refresh your merchant profile in FlexiLay.', step1Complete),
           StepCard(2, 'Connect Stripe', 'Connect your Stripe account to enable payments.', stripeConnected),
-          StepCard(3, 'Accept legal documents', 'Accept required documents to complete setup.', legalsComplete)
+          StepCard(3, 'Accept Legal Documents', 'Accept required documents to complete setup.', legalsComplete)
         )
       ),
 
@@ -324,9 +352,9 @@ class ErrorBoundary extends el.Component {
           h('h3', { className:'flexilay-h3' }, 'Step 2 — Connect Stripe'),
           h('p', { className:'flexilay-p' }, 'Stripe is required to process deposits and scheduled instalments.'),
           h('div', { className:'flexilay-row' },
-            h(comps.Button, { isPrimary:true, isBusy:loading, disabled:loading || !step1Complete, onClick: doStripeConnect }, stripeConnected ? 'Stripe connected' : 'Connect Stripe')
+            h(comps.Button, { isPrimary:true, isBusy:loading, disabled:loading || !step1Complete, onClick: doStripeConnect }, stripeConnected ? 'Stripe Connected' : 'Connect Stripe')
           ),
-          stripeConnected ? h(NoticeBar, { status:'success' }, 'Stripe connected.') : h(NoticeBar, { status:'warning' }, 'Not connected yet.')
+          stripeConnected ? h(NoticeBar, { status:'success' }, 'Stripe Connected.') : h(NoticeBar, { status:'warning' }, 'Not Connected Yet.')
         ),
 
         h(Card, null,
@@ -349,9 +377,13 @@ class ErrorBoundary extends el.Component {
             })
           ),
           h('div', { className:'flexilay-row', style:{marginTop:12} },
-            h(comps.Button, { isPrimary:true, isBusy:savingLegal, disabled:savingLegal || !allAccepted(), onClick: saveAcceptance }, 'Save acceptance')
+            h(comps.Button, { isPrimary:true, isBusy:savingLegal, disabled:savingLegal || !allAccepted(), onClick: saveAcceptance }, 'Save Acceptance')
           ),
-          legalsComplete ? h(NoticeBar, { status:'success' }, 'All legal documents accepted.') : h(NoticeBar, { status:'info' }, 'All documents must be accepted to complete onboarding.')
+          legalsComplete
+            ? h(NoticeBar, { status:'success' }, 'All legal documents accepted and saved.')
+            : (legalsPendingSave
+              ? h(NoticeBar, { status:'warning' }, 'All documents are ticked, but you still need to click Save Acceptance to complete onboarding.')
+              : h(NoticeBar, { status:'info' }, 'All documents must be accepted and saved to complete onboarding.'))
         )
       )
     );
@@ -439,10 +471,8 @@ class ErrorBoundary extends el.Component {
         h('div', { className:'flexilay-hero-top' },
           h('div', { className:'flexilay-hero-title' }, 'Status monitor'),
           h('div', { className:'flexilay-hero-pills' },
-            Pill(onboardingComplete ? 'Onboarding complete' : 'Onboarding incomplete', onboardingComplete),
-            Pill(step1Complete ? 'Register & Pair complete' : 'Register & Pair not complete', step1Complete),
-            Pill(stripeConnected ? 'Stripe connected' : 'Stripe not connected', stripeConnected),
-            Pill(legalsComplete ? 'Legals accepted' : 'Legals not accepted', legalsComplete)
+            Pill(onboardingComplete ? 'Onboarding Complete' : 'Onboarding Incomplete', onboardingComplete),
+            Pill(stripeConnected ? 'Stripe Connected' : 'Stripe Not Connected', stripeConnected),
           )
         ),
         (!onboardingComplete)
@@ -1094,7 +1124,7 @@ function Settings() {
       actions: h('div', null,
         h(comps.Button, { isSecondary: true, onClick: load, disabled: saving }, 'Refresh'),
         h('span', { style: { display: 'inline-block', width: 8 } }),
-        h(comps.Button, { isPrimary: true, onClick: save, isBusy: saving, disabled: saving }, 'Save settings')
+        h(comps.Button, { isPrimary: true, onClick: save, isBusy: saving, disabled: saving }, 'Save Settings')
       )
     }),
 

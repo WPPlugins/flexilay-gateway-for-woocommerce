@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gat
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.2.6.4
+Stable tag: 1.2.6.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,12 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.2.6.5 =
+* Fix onboarding completing before legal documents are saved
+* Require Save acceptance before legals count as complete
+* Prevent final legal checkbox from jumping to the completion screen before save
+
 
 = 1.2.6.4 =
 * Clear stale local pairing state when a merchant has been deleted and onboarding is started again.
