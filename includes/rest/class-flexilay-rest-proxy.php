@@ -180,6 +180,9 @@ final class Flexilay_Woo_Rest_Proxy {
 		if ( json_last_error() !== JSON_ERROR_NONE ) {
 			return self::wp_error( 'non_json', 'Non-JSON response from FlexiLay', 502 );
 		}
+		if ( ! empty( $data['ok'] ) ) {
+			Flexilay_Woo_Options::set( 'api_key', '' );
+		}
 		return rest_ensure_response( $data );
 	}
 	
@@ -273,9 +276,11 @@ public static function onboarding_complete( WP_REST_Request $req ) {
 			return self::wp_error( 'non_json', 'Non-JSON response from FlexiLay', 502 );
 		}
 
-		// Persist apiKey if returned.
+		// Persist apiKey if returned; otherwise clear any stale local key.
 		if ( ! empty( $data['apiKey'] ) && is_string( $data['apiKey'] ) ) {
 			Flexilay_Woo_Options::set( 'api_key', sanitize_text_field( $data['apiKey'] ) );
+		} else {
+			Flexilay_Woo_Options::set( 'api_key', '' );
 		}
 		return rest_ensure_response( $data );
 	}

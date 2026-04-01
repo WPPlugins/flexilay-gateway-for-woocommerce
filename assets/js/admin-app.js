@@ -66,8 +66,7 @@ class ErrorBoundary extends el.Component {
     var _d = useState(null), pair = _d[0], setPair = _d[1];
     var _e = useState(null), settingsRes = _e[0], setSettingsRes = _e[1];
     var _f = useState({ docs: {} }), legal = _f[0], setLegal = _f[1];
-    var _g = useState({ docs: {} }), savedLegal = _g[0], setSavedLegal = _g[1];
-    var _h = useState(false), savingLegal = _h[0], setSavingLegal = _h[1];
+    var _g = useState(false), savingLegal = _g[0], setSavingLegal = _g[1];
 
     // Server-fed legal routes (open in new tab; no iframes)
     var base = (cfg.apiBase || '').replace(/\/+$/,'');
@@ -106,9 +105,6 @@ class ErrorBoundary extends el.Component {
             var map = {};
             s.acceptedDocs.forEach(function(id){ map[id] = true; });
             setLegal({ docs: map });
-            setSavedLegal({ docs: map });
-          } else {
-            setSavedLegal({ docs: {} });
           }
         } catch(_) {}
 
@@ -169,17 +165,6 @@ class ErrorBoundary extends el.Component {
       return acceptedCount() === LEGALS.length;
     }
 
-    function savedAcceptedCount(){
-      var d = (savedLegal && savedLegal.docs) ? savedLegal.docs : {};
-      var n = 0;
-      LEGALS.forEach(function(x){ if (d[x.id]) n++; });
-      return n;
-    }
-
-    function savedAllAccepted(){
-      return savedAcceptedCount() === LEGALS.length;
-    }
-
     function saveAcceptance(){
       if (!base) {
         setErr('FlexiLay API Base URL is not configured.');
@@ -204,7 +189,6 @@ class ErrorBoundary extends el.Component {
           var map = {};
           accepted.forEach(function(id){ map[id]=true; });
           setLegal({ docs: map });
-          setSavedLegal({ docs: map });
           refreshSettings();
           refreshStatus();
         })
@@ -214,9 +198,39 @@ class ErrorBoundary extends el.Component {
         });
     }
 
-    var stripeConnected = !!(status && status.ok && status.stripeConnected);
-    var onboardingComplete = !!(cfg.hasApiKey);
-    var legalsComplete = savedAllAccepted();
+    function hasTruthyKey(obj, keys){
+      if (!obj || typeof obj !== 'object') return false;
+      for (var i = 0; i < keys.length; i++) {
+        var v = obj[keys[i]];
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'number') return !!v;
+        if (typeof v === 'string') {
+          var s = v.trim().toLowerCase();
+          if (s === 'true' || s === 'yes' || s === 'connected' || s === 'complete' || s === 'approved') return true;
+          if (s === 'false' || s === 'no' || s === 'incomplete' || s === 'pending' || s === 'not_connected') return false;
+        }
+      }
+      return false;
+    }
+
+    function merchantMissing(obj){
+      if (!obj || typeof obj !== 'object') return false;
+      var parts = [];
+      ['error', 'message', 'msg', 'detail', 'details', 'raw'].forEach(function(k){
+        if (obj[k] != null) parts.push(String(obj[k]));
+      });
+      var hay = parts.join(' | ').toLowerCase();
+      return hay.indexOf('merchant not found') >= 0 || hay.indexOf('not found') >= 0;
+    }
+
+    var stripeConnected = hasTruthyKey(status, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
+    var step1Complete = merchantMissing(status)
+      ? false
+      : hasTruthyKey(status, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered']) ||
+        !!(pair && pair.ok && (pair.apiKey || pair.paired || pair.registered));
+    var legalsComplete = allAccepted();
+    var onboardingComplete = hasTruthyKey(status, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) ||
+      (step1Complete && stripeConnected && legalsComplete);
 
     // If everything is complete, show a simplified completion screen
     if (onboardingComplete && stripeConnected && legalsComplete) {
@@ -285,18 +299,11 @@ class ErrorBoundary extends el.Component {
           h('div', { className:'flexilay-hero-pills' },
             StepPill(onboardingComplete ? 'Onboarding complete' : 'Onboarding incomplete', onboardingComplete),
             StepPill(stripeConnected ? 'Stripe connected' : 'Stripe not connected', stripeConnected),
-            StepPill(
-              legalsComplete
-                ? 'Legals accepted'
-                : (allAccepted()
-                    ? (acceptedCount() + ' / ' + LEGALS.length + ' selected — save required')
-                    : (acceptedCount() + ' / ' + LEGALS.length + ' accepted')),
-              legalsComplete
-            )
+            StepPill(legalsComplete ? 'Legals accepted' : (acceptedCount() + ' / ' + LEGALS.length + ' accepted'), legalsComplete)
           )
         ),
         h('div', { className:'flexilay-steps' },
-          StepCard(1, 'Register & Pair', 'Create/refresh your merchant profile in FlexiLay.', onboardingComplete),
+          StepCard(1, 'Register & Pair', 'Create/refresh your merchant profile in FlexiLay.', step1Complete),
           StepCard(2, 'Connect Stripe', 'Connect your Stripe account to enable payments.', stripeConnected),
           StepCard(3, 'Accept legal documents', 'Accept required documents to complete setup.', legalsComplete)
         )
@@ -319,7 +326,7 @@ class ErrorBoundary extends el.Component {
           h('h3', { className:'flexilay-h3' }, 'Step 2 — Connect Stripe'),
           h('p', { className:'flexilay-p' }, 'Stripe is required to process deposits and scheduled instalments.'),
           h('div', { className:'flexilay-row' },
-            h(comps.Button, { isPrimary:true, isBusy:loading, disabled:loading || !onboardingComplete, onClick: doStripeConnect }, stripeConnected ? 'Stripe connected' : 'Connect Stripe')
+            h(comps.Button, { isPrimary:true, isBusy:loading, disabled:loading || !step1Complete, onClick: doStripeConnect }, stripeConnected ? 'Stripe connected' : 'Connect Stripe')
           ),
           stripeConnected ? h(NoticeBar, { status:'success' }, 'Stripe connected.') : h(NoticeBar, { status:'warning' }, 'Not connected yet.')
         ),
@@ -346,11 +353,7 @@ class ErrorBoundary extends el.Component {
           h('div', { className:'flexilay-row', style:{marginTop:12} },
             h(comps.Button, { isPrimary:true, isBusy:savingLegal, disabled:savingLegal || !allAccepted(), onClick: saveAcceptance }, 'Save acceptance')
           ),
-          legalsComplete
-            ? h(NoticeBar, { status:'success' }, 'All legal documents accepted and saved.')
-            : (allAccepted()
-                ? h(NoticeBar, { status:'warning' }, 'All documents are ticked, but you still need to click Save acceptance.')
-                : h(NoticeBar, { status:'info' }, 'All documents must be accepted and saved to complete onboarding.'))
+          legalsComplete ? h(NoticeBar, { status:'success' }, 'All legal documents accepted.') : h(NoticeBar, { status:'info' }, 'All documents must be accepted to complete onboarding.')
         )
       )
     );
@@ -371,8 +374,23 @@ class ErrorBoundary extends el.Component {
 
     useEffect(function(){ load(); }, []);
 
-    var stripeConnected = !!(data && data.ok && data.stripeConnected);
-    var onboardingComplete = !!(cfg.hasApiKey);
+    function hasTruthyKey(obj, keys){
+      if (!obj || typeof obj !== 'object') return false;
+      for (var i = 0; i < keys.length; i++) {
+        var v = obj[keys[i]];
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'number') return !!v;
+        if (typeof v === 'string') {
+          var s = v.trim().toLowerCase();
+          if (s === 'true' || s === 'yes' || s === 'connected' || s === 'complete' || s === 'approved') return true;
+          if (s === 'false' || s === 'no' || s === 'incomplete' || s === 'pending' || s === 'not_connected') return false;
+        }
+      }
+      return false;
+    }
+
+    var stripeConnected = hasTruthyKey(data, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
+    var onboardingComplete = hasTruthyKey(data, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']);
 
     function goOnboarding(){
       window.location.href = (window.ajaxurl ? window.ajaxurl.replace('/admin-ajax.php','') : '') + '/admin.php?page=flexilay-onboarding';
