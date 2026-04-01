@@ -104,6 +104,24 @@ final class Flexilay_Woo_Rest_Proxy {
 		return new WP_Error( $code, $message, array( 'status' => $status ) );
 	}
 
+	private static function status_message_blob( array $out ) : string {
+		$parts = array();
+		foreach ( array( 'error', 'message', 'msg', 'detail', 'details', 'raw' ) as $key ) {
+			if ( isset( $out[ $key ] ) && $out[ $key ] !== '' && $out[ $key ] !== null ) {
+				$parts[] = is_scalar( $out[ $key ] ) ? (string) $out[ $key ] : wp_json_encode( $out[ $key ] );
+			}
+		}
+		return strtolower( implode( ' | ', $parts ) );
+	}
+
+	private static function status_indicates_missing_merchant( array $out ) : bool {
+		if ( isset( $out['_http'] ) && (int) $out['_http'] === 404 ) {
+			return true;
+		}
+		$hay = self::status_message_blob( $out );
+		return ( strpos( $hay, 'merchant not found' ) !== false ) || ( strpos( $hay, 'not found' ) !== false );
+	}
+
 	public static function status( WP_REST_Request $req ) {
 		$out = Flexilay_Woo_Node_Client::request( 'GET', '/api/merchant/status', array(), 'wp-admin' );
 
@@ -111,11 +129,35 @@ final class Flexilay_Woo_Rest_Proxy {
 			$out = array( 'ok' => false, 'error' => 'invalid_status_response' );
 		}
 
-		$api_key = trim( (string) Flexilay_Woo_Options::get_api_key() );
-		if ( $api_key !== '' ) {
-			$out['hasApiKey']    = true;
-			$out['apiKeyPresent'] = true;
-			$out['paired']       = true;
+		$local_api_key = trim( (string) Flexilay_Woo_Options::get_api_key() );
+		$missing       = self::status_indicates_missing_merchant( $out );
+
+		if ( $missing ) {
+			// Fresh install / deleted merchant: clear stale local state so onboarding does not light up incorrectly.
+			if ( $local_api_key !== '' ) {
+				Flexilay_Woo_Options::set( 'api_key', '' );
+			}
+			$out['merchantMissing']     = true;
+			$out['hasApiKey']           = false;
+			$out['apiKeyPresent']       = false;
+			$out['paired']              = false;
+			$out['registered']          = false;
+			$out['stripeConnected']     = false;
+			$out['onboardingComplete']  = false;
+			$out['onboardingCompleted'] = false;
+		} else {
+			$out['merchantMissing'] = false;
+			if ( $local_api_key !== '' ) {
+				$out['localApiKeyPresent'] = true;
+				if ( empty( $out['hasApiKey'] ) && empty( $out['apiKeyPresent'] ) ) {
+					$out['hasApiKey'] = true;
+				}
+				if ( empty( $out['paired'] ) && empty( $out['registered'] ) ) {
+					$out['paired'] = true;
+				}
+			} else {
+				$out['localApiKeyPresent'] = false;
+			}
 		}
 
 		return rest_ensure_response( $out );
@@ -140,6 +182,14 @@ final class Flexilay_Woo_Rest_Proxy {
     }
 	
 	public static function get_settings( WP_REST_Request $req ) {
+		$status = Flexilay_Woo_Node_Client::request( 'GET', '/api/merchant/status', array(), 'wp-admin' );
+		if ( is_array( $status ) && self::status_indicates_missing_merchant( $status ) ) {
+			return rest_ensure_response( array(
+				'ok' => true,
+				'settings' => array( 'acceptedDocs' => array() ),
+				'merchantMissing' => true,
+			) );
+		}
 		$out = Flexilay_Woo_Node_Client::request( 'GET', '/api/merchant/settings', array(), 'wp-admin' );
 		return rest_ensure_response( $out );
 	}
@@ -297,11 +347,9 @@ public static function onboarding_complete( WP_REST_Request $req ) {
 		} elseif ( ! empty( $data['merchant']['apiKey'] ) && is_string( $data['merchant']['apiKey'] ) ) {
 			$api_key = (string) $data['merchant']['apiKey'];
 		}
-
 		if ( $api_key !== '' ) {
 			Flexilay_Woo_Options::set( 'api_key', sanitize_text_field( $api_key ) );
 			$data['apiKey'] = $api_key;
-			$data['paired'] = true;
 		} else {
 			Flexilay_Woo_Options::set( 'api_key', '' );
 		}

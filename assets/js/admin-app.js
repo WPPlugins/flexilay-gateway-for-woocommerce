@@ -88,23 +88,23 @@ class ErrorBoundary extends el.Component {
       return fetchJSON('/settings').then(function(res){
         setSettingsRes(res);
 
+        if (res && res.merchantMissing) {
+          setLegal({ docs: {} });
+          try {
+            var staleKey = 'flexilayAcceptedDocs:' + (cfg.shopDomain || '');
+            if (window.localStorage) window.localStorage.removeItem(staleKey);
+          } catch(_) {}
+        }
+
         // Canonical: acceptedDocs: ["merchant-terms","merchant-msa","privacy-policy"]
         try {
           var s = res && res.settings ? res.settings : (res && res.ok && res.data && res.data.settings ? res.data.settings : null);
-          if (! (s && Array.isArray(s.acceptedDocs))) {
-            try {
-              var k = 'flexilayAcceptedDocs:' + (cfg.shopDomain || '');
-              var raw = window.localStorage ? window.localStorage.getItem(k) : null;
-              if (raw) {
-                var arr = JSON.parse(raw);
-                if (Array.isArray(arr)) s = Object.assign({}, s || {}, { acceptedDocs: arr });
-              }
-            } catch(_) {}
-          }
           if (s && Array.isArray(s.acceptedDocs)) {
             var map = {};
             s.acceptedDocs.forEach(function(id){ map[id] = true; });
             setLegal({ docs: map });
+          } else if (!res || res.merchantMissing) {
+            setLegal({ docs: {} });
           }
         } catch(_) {}
 
@@ -120,14 +120,14 @@ class ErrorBoundary extends el.Component {
     function doRegister(){
       setLoading(true); setErr(null);
       fetchJSON('/onboarding/register', { method: 'POST', data: {} })
-        .then(function(res){ setLoading(false); setPair(res); refreshStatus(); })
+        .then(function(res){ setLoading(false); setPair(res); try { var staleKey = 'flexilayAcceptedDocs:' + (cfg.shopDomain || ''); if (window.localStorage) window.localStorage.removeItem(staleKey); } catch(_) {} refreshStatus(); refreshSettings(); })
         .catch(function(e){ setLoading(false); setErr(String(e && e.message ? e.message : e)); });
     }
 
     function doPair(){
       setLoading(true); setErr(null);
       fetchJSON('/onboarding/pair', { method: 'POST', data: {} })
-        .then(function(res){ setLoading(false); setPair(res); refreshStatus(); })
+        .then(function(res){ setLoading(false); setPair(res); try { var staleKey = 'flexilayAcceptedDocs:' + (cfg.shopDomain || ''); if (window.localStorage) window.localStorage.removeItem(staleKey); } catch(_) {} refreshStatus(); refreshSettings(); })
         .catch(function(e){ setLoading(false); setErr(String(e && e.message ? e.message : e)); });
     }
 
@@ -181,10 +181,6 @@ class ErrorBoundary extends el.Component {
       fetchJSON('/onboarding/complete', { method:'POST', data:{ acceptedDocs: accepted } })
         .then(function(res){
           setSavingLegal(false);
-          try {
-            var k = 'flexilayAcceptedDocs:' + (cfg.shopDomain || '');
-            if (window.localStorage) window.localStorage.setItem(k, JSON.stringify(accepted));
-          } catch(_) {}
           // update local state immediately
           var map = {};
           accepted.forEach(function(id){ map[id]=true; });
@@ -223,14 +219,16 @@ class ErrorBoundary extends el.Component {
       return hay.indexOf('merchant not found') >= 0 || hay.indexOf('not found') >= 0;
     }
 
-    var stripeConnected = hasTruthyKey(status, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
+    var stripeConnected = merchantMissing(status) ? false : hasTruthyKey(status, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
     var step1Complete = merchantMissing(status)
       ? false
-      : hasTruthyKey(status, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered']) ||
+      : hasTruthyKey(status, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered', 'localApiKeyPresent']) ||
         !!(pair && pair.ok && (pair.apiKey || pair.paired || pair.registered));
-    var legalsComplete = allAccepted();
-    var onboardingComplete = hasTruthyKey(status, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) ||
-      (step1Complete && stripeConnected && legalsComplete);
+    var legalsComplete = merchantMissing(status) ? false : allAccepted();
+    var onboardingComplete = merchantMissing(status)
+      ? false
+      : (hasTruthyKey(status, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) ||
+      (step1Complete && stripeConnected && legalsComplete));
 
     // If everything is complete, show a simplified completion screen
     if (onboardingComplete && stripeConnected && legalsComplete) {
@@ -363,37 +361,13 @@ class ErrorBoundary extends el.Component {
     var _a = useState(null), data = _a[0], setData = _a[1];
     var _b = useState(null), err = _b[0], setErr = _b[1];
     var _c = useState(false), loading = _c[0], setLoading = _c[1];
-    var _d = useState({ docs: {} }), legal = _d[0], setLegal = _d[1];
+    var _d = useState(null), settingsRes = _d[0], setSettingsRes = _d[1];
 
     function load(){
       setLoading(true);
       setErr(null);
-      Promise.all([
-        fetchJSON('/status'),
-        fetchJSON('/settings').catch(function(){ return null; })
-      ])
-        .then(function(results){
-          var res = results[0];
-          var settingsRes = results[1];
-          setData(res);
-          try {
-            var s = settingsRes && settingsRes.settings ? settingsRes.settings : (settingsRes && settingsRes.ok && settingsRes.data && settingsRes.data.settings ? settingsRes.data.settings : null);
-            if (! (s && Array.isArray(s.acceptedDocs))) {
-              var k = 'flexilayAcceptedDocs:' + (cfg.shopDomain || '');
-              var raw = window.localStorage ? window.localStorage.getItem(k) : null;
-              if (raw) {
-                var arr = JSON.parse(raw);
-                if (Array.isArray(arr)) s = Object.assign({}, s || {}, { acceptedDocs: arr });
-              }
-            }
-            if (s && Array.isArray(s.acceptedDocs)) {
-              var map = {};
-              s.acceptedDocs.forEach(function(id){ map[id] = true; });
-              setLegal({ docs: map });
-            }
-          } catch(_) {}
-          setLoading(false);
-        })
+      Promise.all([fetchJSON('/status'), fetchJSON('/settings').catch(function(){ return null; })])
+        .then(function(arr){ setData(arr[0]); setSettingsRes(arr[1]); setLoading(false); })
         .catch(function(e){ setErr(String(e && e.message ? e.message : e)); setLoading(false); });
     }
 
@@ -414,30 +388,20 @@ class ErrorBoundary extends el.Component {
       return false;
     }
 
-    function merchantMissing(obj){
-      if (!obj || typeof obj !== 'object') return false;
-      var parts = [];
-      ['error', 'message', 'msg', 'detail', 'details', 'raw'].forEach(function(k){
-        if (obj[k] != null) parts.push(String(obj[k]));
-      });
-      var hay = parts.join(' | ').toLowerCase();
-      return hay.indexOf('merchant not found') >= 0 || hay.indexOf('not found') >= 0;
+    function acceptedDocsCount(res){
+      try {
+        var s = res && res.settings ? res.settings : (res && res.ok && res.data && res.data.settings ? res.data.settings : null);
+        return (s && Array.isArray(s.acceptedDocs)) ? s.acceptedDocs.length : 0;
+      } catch(_) {
+        return 0;
+      }
     }
 
-    function acceptedCount(){
-      var d = (legal && legal.docs) ? legal.docs : {};
-      var n = 0;
-      ['merchant-terms','merchant-msa','privacy-policy'].forEach(function(id){ if (d[id]) n++; });
-      return n;
-    }
-
-    var stripeConnected = hasTruthyKey(data, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
-    var step1Complete = merchantMissing(data)
-      ? false
-      : hasTruthyKey(data, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered']);
-    var legalsComplete = acceptedCount() === 3;
-    var onboardingComplete = hasTruthyKey(data, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) ||
-      (step1Complete && stripeConnected && legalsComplete);
+    var merchantMissing = !!(data && data.merchantMissing);
+    var stripeConnected = merchantMissing ? false : hasTruthyKey(data, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
+    var step1Complete = merchantMissing ? false : hasTruthyKey(data, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered', 'localApiKeyPresent']);
+    var legalsComplete = merchantMissing ? false : acceptedDocsCount(settingsRes) >= 3;
+    var onboardingComplete = merchantMissing ? false : (hasTruthyKey(data, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) || (step1Complete && stripeConnected && legalsComplete));
 
     function goOnboarding(){
       window.location.href = (window.ajaxurl ? window.ajaxurl.replace('/admin-ajax.php','') : '') + '/admin.php?page=flexilay-onboarding';
@@ -454,7 +418,7 @@ class ErrorBoundary extends el.Component {
         actions: h('div', null,
           h(comps.Button, { isSecondary:true, isBusy:loading, disabled:loading, onClick: load }, 'Refresh'),
           h('span', { style:{display:'inline-block', width:8} }),
-          h(comps.Button, { isPrimary:true, onClick: goOnboarding, disabled: (onboardingComplete && stripeConnected) }, (onboardingComplete && stripeConnected) ? 'All set' : 'Finish onboarding')
+          h(comps.Button, { isPrimary:true, onClick: goOnboarding, disabled: onboardingComplete }, onboardingComplete ? 'All set' : 'Finish onboarding')
         )
       }),
 
@@ -476,10 +440,12 @@ class ErrorBoundary extends el.Component {
           h('div', { className:'flexilay-hero-title' }, 'Status monitor'),
           h('div', { className:'flexilay-hero-pills' },
             Pill(onboardingComplete ? 'Onboarding complete' : 'Onboarding incomplete', onboardingComplete),
-            Pill(stripeConnected ? 'Stripe connected' : 'Stripe not connected', stripeConnected)
+            Pill(step1Complete ? 'Register & Pair complete' : 'Register & Pair not complete', step1Complete),
+            Pill(stripeConnected ? 'Stripe connected' : 'Stripe not connected', stripeConnected),
+            Pill(legalsComplete ? 'Legals accepted' : 'Legals not accepted', legalsComplete)
           )
         ),
-        (!onboardingComplete || !stripeConnected)
+        (!onboardingComplete)
           ? h(NoticeBar, { status:'warning' }, h('span', null, 'You are not fully set up yet. ', h('a', { href:'#', onClick:function(e){e.preventDefault(); goOnboarding();}}, 'Go to Onboarding'), ' to complete setup.'))
           : h(NoticeBar, { status:'success' }, 'You’re ready to offer FlexiLay at checkout.')
       ),

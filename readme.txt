@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gat
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.2.6.3
+Stable tag: 1.2.6.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -203,6 +203,11 @@ https://flexilay.com/
 
 == Changelog ==
 
+= 1.2.6.4 =
+* Clear stale local pairing state when a merchant has been deleted and onboarding is started again.
+* Stop legal document acceptance from being restored from old browser local storage on a fresh install.
+* Normalise onboarding status so Register & Pair, Stripe, and Legals only show complete when the current merchant state supports it.
+
 = 1.2.6.2 =
 * Fix onboarding status incorrectly showing as complete
 * Fix stale API key causing false registration state
@@ -230,9 +235,3 @@ https://flexilay.com/
 
 = 1.2.6.0 =
 Maintenance release improving WordPress.org readiness, admin script handling, route compatibility, and configuration hardening.
-
-
-= 1.2.6.3 =
-* Fix onboarding completion state after merchant approval and pairing
-* Persist and reuse local API key state in admin status checks
-* Improve pair response handling for nested apiKey payloads
