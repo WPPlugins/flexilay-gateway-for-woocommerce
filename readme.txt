@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gat
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.2.6.1
+Stable tag: 1.2.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,15 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.2.6.2 =
+* Fix onboarding status incorrectly showing as complete
+* Fix stale API key causing false registration state
+* Improve onboarding step validation (Register & Pair)
+* WooCommerce 10.6.2 compatibility update
+
+= 1.2.6.1 =
+* Initial onboarding state fix
 
 = 1.2.6.0 =
 * Replaced raw admin footer Crisp injection with a proper enqueued admin script.
