@@ -124,28 +124,46 @@ class Flexilay_WC_Gateway extends WC_Payment_Gateway {
 			),
 		);
 
-		// Woo auth for /api/plans/draft is signed query.
-		$signed = Flexilay_Woo_Node_Client::sign_query( 'checkout' );
-		$url = add_query_arg( $signed, $api_base . '/api/plans/draft' );
+		// Check merchant is paired before proceeding
+		$api_key = Flexilay_Woo_Options::get_api_key();
+		if ( $api_key === '' ) {
+			wc_add_notice( __( 'FlexiLay is not yet fully configured. Please contact the store owner.', 'flexilay-gateway-for-woocommerce' ), 'error' );
+			return array( 'result' => 'failure' );
+		}
+
+		// Use API key + shop header for draft plan creation
+		$headers = array(
+			'Content-Type'        => 'application/json',
+			'X-Flexilay-Shop'     => $shop_domain,
+			'X-Flexilay-Api-Key'  => $api_key,
+		);
+
+		$url = $api_base . '/api/plans/draft';
 
 		$resp = wp_remote_post( $url, array(
 			'timeout' => 25,
-			'headers' => array(
-				'Content-Type'    => 'application/json',
-				'X-Flexilay-Shop' => $shop_domain,
-			),
-			'body' => wp_json_encode( $payload ),
+			'headers' => $headers,
+			'body'    => wp_json_encode( $payload ),
 		) );
 
 		if ( is_wp_error( $resp ) ) {
+			if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
+				error_log( '[FlexiLay] process_payment failed: ' . $resp->get_error_message() );
+			}
 			wc_add_notice( __( 'FlexiLay request failed. Please try again.', 'flexilay-gateway-for-woocommerce' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
 
+		$code = (int) wp_remote_retrieve_response_code( $resp );
 		$raw = (string) wp_remote_retrieve_body( $resp );
 		$data = json_decode( $raw, true );
-		if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $data ) || empty( $data['ok'] ) ) {
-			wc_add_notice( __( 'FlexiLay returned an unexpected response. Please contact the store owner.', 'flexilay-gateway-for-woocommerce' ), 'error' );
+
+		if ( $code >= 400 || json_last_error() !== JSON_ERROR_NONE || ! is_array( $data ) || empty( $data['ok'] ) ) {
+			$error_msg = isset( $data['error'] ) ? (string) $data['error'] : 'Unknown error';
+			if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
+				error_log( '[FlexiLay] process_payment error: HTTP ' . $code . ' — ' . $error_msg );
+			}
+			wc_add_notice( __( 'FlexiLay could not process this order. Please try again or contact the store owner.', 'flexilay-gateway-for-woocommerce' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
 

@@ -5,7 +5,7 @@
  * Description:       FlexiLay lay-buy payment gateway for WooCommerce. Creates a FlexiLay plan and redirects the customer to set up their flexible lay-buy schedule.
  * Author:            FlexiLay Pty Ltd
  * Author URI:        https://flexilay.com/
- * Version:           1.2.6.6
+ * Version:           1.3.1
  * Text Domain:       flexilay-gateway-for-woocommerce
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FLEXILAY_WOO_PLUGIN_VERSION', '1.2.6.6' );
+define( 'FLEXILAY_WOO_PLUGIN_VERSION', '1.3.1' );
 define( 'FLEXILAY_WOO_PLUGIN_FILE', __FILE__ );
 define( 'FLEXILAY_WOO_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXILAY_WOO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -47,7 +47,14 @@ add_action( 'plugins_loaded', function () {
 }, 5 );
 
 function flexilay_woo_is_woocommerce_active() : bool {
-	return class_exists( 'WooCommerce' ) || class_exists( 'WC_Payment_Gateway' );
+	if ( ! class_exists( 'WooCommerce' ) && ! class_exists( 'WC_Payment_Gateway' ) ) {
+		return false;
+	}
+	// Verify minimum WooCommerce version
+	if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, '8.0', '<' ) ) {
+		return false;
+	}
+	return true;
 }
 
 function flexilay_woo_admin_missing_woocommerce_notice() : void {

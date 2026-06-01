@@ -2,9 +2,9 @@
 Contributors: flexilay
 Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gateway, buy now pay later, stripe payment plan
 Requires at least: 6.0
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.6.6
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,25 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.3.1 =
+* **Compatibility:** Verified against WordPress 7.0 ("Tested up to" bumped to 7.0).
+* No functional changes from 1.3.0.
+
+= 1.3.0 =
+* **Security:** Added HMAC-SHA256 webhook signature verification for all incoming plan status updates from FlexiLay backend
+* **Security:** Enforced HTTPS for API base URL in production environments
+* **Security:** Added rate limiting on onboarding registration and pairing endpoints
+* **Security:** Stripe URL extraction now validates URL starts with https://connect.stripe.com/
+* **Security:** Removed deprecated order_set_status endpoint — order status now managed exclusively via verified webhooks
+* **Improvement:** Added comprehensive security event logging (WP_DEBUG_LOG)
+* **Improvement:** Enhanced error handling in payment flow — HTTP status codes now properly handled
+* **Improvement:** Added X-Flexilay-Api-Key header to draft plan creation for proper API authentication
+* **Improvement:** Added merchant pairing check before checkout — prevents customer confusion if merchant not configured
+* **Improvement:** Order lifecycle now mirrors Shopify flow: on-hold → processing → completed/cancelled
+* **Improvement:** Plan status webhooks add order notes for full audit trail
+* **Improvement:** Added WooCommerce minimum version check at runtime (8.0+)
+* **Fix:** Refund endpoint now calls correct backend path (/api/plans/{id}/refund)
 
 = 1.2.6.6 =
 * Improved legal acceptance save validation in the WooCommerce admin.

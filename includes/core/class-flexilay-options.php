@@ -46,8 +46,15 @@ final class Flexilay_Woo_Options {
 		}
 
 		$scheme = strtolower( (string) $parts['scheme'] );
-		if ( ! in_array( $scheme, array( 'https', 'http' ), true ) ) {
-			return '';
+		// Enforce HTTPS in production; allow HTTP only in debug mode
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+			if ( ! in_array( $scheme, array( 'https', 'http' ), true ) ) {
+				return '';
+			}
+		} else {
+			if ( $scheme !== 'https' ) {
+				return '';
+			}
 		}
 
 		$normalized = $scheme . '://' . strtolower( (string) $parts['host'] );
