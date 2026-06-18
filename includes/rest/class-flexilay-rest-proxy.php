@@ -84,6 +84,16 @@ final class Flexilay_Woo_Rest_Proxy {
 			'permission_callback' => '__return_true', // Public — HMAC-verified below
 			'callback'            => array( __CLASS__, 'webhook_plan_status' ),
 		) );
+
+		// --- Pairing origin proof (NO WordPress auth — returns only an HMAC, never the token) ---
+		// Lets the FlexiLay backend confirm that a re-registration request truly
+		// originates from this site (e.g. after a delete + reinstall minted a new
+		// install token) by answering a nonce challenge with HMAC(nonce, token).
+		register_rest_route( 'flexilay/v1', '/verify-pairing', array(
+			'methods'             => 'POST',
+			'permission_callback' => '__return_true',
+			'callback'            => array( __CLASS__, 'verify_pairing' ),
+		) );
 	}
 
 	// -----------------------------------------------------------------------
@@ -165,6 +175,35 @@ final class Flexilay_Woo_Rest_Proxy {
 	// WEBHOOK: Plan Status Update (from FlexiLay backend)
 	// Mirrors Shopify's order lifecycle: hold on active, release on completed, cancel on cancelled
 	// -----------------------------------------------------------------------
+	/**
+	 * Answer a pairing-origin nonce challenge from the FlexiLay backend.
+	 *
+	 * Returns HMAC-SHA256(nonce, install_token) — never the token itself — so
+	 * the backend can confirm this site holds a given install token (proving a
+	 * re-registration request genuinely originates here) without the token ever
+	 * crossing the wire. Safe to expose publicly.
+	 */
+	public static function verify_pairing( WP_REST_Request $req ) {
+		$body  = $req->get_json_params();
+		$nonce = is_array( $body ) && isset( $body['nonce'] ) ? (string) $body['nonce'] : '';
+		$nonce = trim( $nonce );
+
+		if ( $nonce === '' || strlen( $nonce ) > 256 ) {
+			return rest_ensure_response( array( 'ok' => false, 'error' => 'invalid_nonce' ) );
+		}
+
+		$token = trim( (string) Flexilay_Woo_Options::get_install_token() );
+		if ( $token === '' ) {
+			return rest_ensure_response( array( 'ok' => false, 'error' => 'no_token' ) );
+		}
+
+		return rest_ensure_response( array(
+			'ok'    => true,
+			'proof' => hash_hmac( 'sha256', $nonce, $token ),
+			'shop'  => Flexilay_Woo_Options::get_shop_domain(),
+		) );
+	}
+
 	public static function webhook_plan_status( WP_REST_Request $req ) {
 		// Verify HMAC signature
 		if ( ! self::verify_webhook_signature( $req ) ) {

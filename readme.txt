@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gat
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,9 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.3.2 =
+* **Fix:** Reinstalling the plugin (after deleting it) no longer gets stuck on "Onboarding incomplete" with an "Invalid install token" error. The pairing identity is now preserved across uninstall, and the FlexiLay backend can securely re-pair a reinstalled site via a signed origin check.
 
 = 1.3.1 =
 * **Compatibility:** Verified against WordPress 7.0 ("Tested up to" bumped to 7.0).
