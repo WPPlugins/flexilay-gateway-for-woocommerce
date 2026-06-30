@@ -1,10 +1,10 @@
-=== FlexiLay Gateway for WooCommerce ===
+=== FlexiLay Layby & Payments ===
 Contributors: flexilay
 Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gateway, buy now pay later, stripe payment plan
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -203,6 +203,9 @@ https://flexilay.com/
 
 == Changelog ==
 
+= 1.3.3 =
+* **Branding:** Renamed the plugin to "FlexiLay Layby & Payments" to better reflect its lay-by and payment scheduling features. No functional changes.
+
 = 1.3.2 =
 * **Fix:** Reinstalling the plugin (after deleting it) no longer gets stuck on "Onboarding incomplete" with an "Invalid install token" error. The pairing identity is now preserved across uninstall, and the FlexiLay backend can securely re-pair a reinstalled site via a signed origin check.
 
@@ -265,6 +268,9 @@ https://flexilay.com/
 * Previous release.
 
 == Upgrade Notice ==
+
+= 1.3.3 =
+Plugin renamed to "FlexiLay Layby & Payments". No functional changes — safe to update.
 
 = 1.2.6.0 =
 Maintenance release improving WordPress.org readiness, admin script handling, route compatibility, and configuration hardening.
