@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gat
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.3
+Stable tag: 1.3.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,10 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.3.4 =
+* **Fix:** Fresh installs can now onboard out of the box. The plugin defaults to the FlexiLay production server (https://my.flexilay.com) when no API base URL has been configured, so the Register & Pair step no longer dead-ends with "API base URL is not configured." Self-hosters can still override this in settings.
+* **Improvement:** Added an always-visible support contact (email, website, and live chat) to every screen of the FlexiLay admin so help is easy to find if anything goes wrong.
 
 = 1.3.3 =
 * **Branding:** Renamed the plugin to "FlexiLay Layby & Payments" to better reflect its lay-by and payment scheduling features. No functional changes.

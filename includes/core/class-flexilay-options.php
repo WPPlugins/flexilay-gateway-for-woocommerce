@@ -4,6 +4,11 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 final class Flexilay_Woo_Options {
 	const OPTION_KEY = 'flexilay_woo_settings';
 
+	// Production FlexiLay server. Used as the default so a fresh install can
+	// onboard out of the box; merchants/self-hosters can still override by
+	// saving a valid https api_base in the plugin settings.
+	const DEFAULT_API_BASE = 'https://my.flexilay.com';
+
 	public static function init() : void {
 		// Migrate legacy gateway settings once.
 		self::maybe_migrate_legacy_gateway_settings();
@@ -69,7 +74,14 @@ final class Flexilay_Woo_Options {
 	}
 
 	public static function get_api_base() : string {
-		return self::sanitize_api_base( (string) self::get( 'api_base', '' ) );
+		// Fall back to the production server whenever the stored value is empty
+		// or invalid. This covers fresh installs (key never set), reinstalls
+		// (uninstall.php may persist an empty api_base), and bad input.
+		$base = self::sanitize_api_base( (string) self::get( 'api_base', '' ) );
+		if ( $base === '' ) {
+			$base = self::sanitize_api_base( self::DEFAULT_API_BASE );
+		}
+		return $base;
 	}
 
 	public static function get_shop_domain() : string {

@@ -37,7 +37,8 @@ class ErrorBoundary extends el.Component {
       return h('div', null,
         h(NoticeBar, { status:'error', dismissible:false },
           'FlexiLay admin UI error: ' + this.state.error + '. Check browser console for details.'
-        )
+        ),
+        h(SupportFooter)
       );
     }
     return this.props.children;
@@ -56,6 +57,21 @@ class ErrorBoundary extends el.Component {
     return h('div', { className: 'flexilay-header' },
       h('div', { className: 'flexilay-title' }, props.title),
       props.actions ? h('div', { className: 'flexilay-actions' }, props.actions) : null
+    );
+  }
+
+  // Always-visible support contact. Rendered on every screen (and in the error
+  // boundary) so merchants can reach us even if onboarding fails for any reason.
+  function SupportFooter(){
+    return h('div', { className: 'flexilay-support-footer', style: { marginTop: 24, paddingTop: 16, borderTop: '1px solid #dcdcde', textAlign: 'center' } },
+      h('p', { className: 'flexilay-small', style: { margin: '0 0 6px', fontWeight: 600 } }, 'Need help? We\'re here for you.'),
+      h('p', { className: 'flexilay-small', style: { margin: 0 } },
+        'Email ',
+        h('a', { href: 'mailto:support@flexilay.com' }, 'support@flexilay.com'),
+        ', visit ',
+        h('a', { href: 'https://flexilay.com', target: '_blank', rel: 'noopener noreferrer' }, 'flexilay.com'),
+        ', or use the chat bubble at the bottom-right of this page.'
+      )
     );
   }
 
@@ -1273,7 +1289,7 @@ function App() {
     if (page === 'flexilay-plans') view = Plans;
     if (page === 'flexilay-settings') view = Settings;
 
-    return h('div', { className: 'flexilay-admin-root' }, h(view));
+    return h('div', { className: 'flexilay-admin-root' }, h(view), h(SupportFooter));
   }
 
   var root = document.querySelector('#flexilay-admin-app .flexilay-admin-shell') || document.getElementById('flexilay-admin-app');
