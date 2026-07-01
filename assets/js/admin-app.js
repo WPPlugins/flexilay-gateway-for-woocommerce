@@ -18,6 +18,7 @@
 
   function useState(initial) { return el.useState(initial); }
   function useEffect(fn, deps) { return el.useEffect(fn, deps); }
+  function useRef(initial) { return el.useRef(initial); }
 
   function fetchJSON(path, opts) {
     return apiFetch(Object.assign({ path: '/flexilay/v1' + path }, opts || {}));
@@ -83,6 +84,9 @@ class ErrorBoundary extends el.Component {
     var _e = useState(null), settingsRes = _e[0], setSettingsRes = _e[1];
     var _f = useState({ docs: {} }), legal = _f[0], setLegal = _f[1];
     var _g = useState(false), savingLegal = _g[0], setSavingLegal = _g[1];
+    var _hh = useState(null), hint = _hh[0], setHint = _hh[1];
+    var _bs = useState(false), bootstrapped = _bs[0], setBootstrapped = _bs[1];
+    var _dm = useState({ open:false, id:null, title:'', loading:false, html:'' }), docModal = _dm[0], setDocModal = _dm[1];
 
     // Server-fed legal routes (open in new tab; no iframes)
     var base = (cfg.apiBase || '').replace(/\/+$/,'');
@@ -128,24 +132,64 @@ class ErrorBoundary extends el.Component {
       }).catch(function(e){ /* settings optional */ });
     }
 
+    var autoReg = useRef(false);
+
     useEffect(function(){
-      refreshStatus();
       refreshSettings();
+      maybeAutoRegister();
     }, []);
 
-    function doRegister(){
-      setLoading(true); setErr(null);
-      fetchJSON('/onboarding/register', { method: 'POST', data: {} })
-        .then(function(res){ setLoading(false); setPair(res); try { var staleKey = 'flexilayAcceptedDocs:' + (cfg.shopDomain || ''); if (window.localStorage) window.localStorage.removeItem(staleKey); } catch(_) {} refreshStatus(); refreshSettings(); })
-        .catch(function(e){ setLoading(false); setErr(String(e && e.message ? e.message : e)); });
+    // While registered-but-not-yet-paired, poll for approval so the page completes
+    // on its own shortly after FlexiLay approves — no clicking required. The poll
+    // interval is comfortably longer than the server pair cooldown (5s).
+    var haveKey = (cfg.hasApiKey === true) || !!(pair && pair.apiKey);
+    useEffect(function(){
+      if (!bootstrapped || haveKey) return;
+      var id = setInterval(function(){ doPair(true); }, 10000);
+      return function(){ clearInterval(id); };
+    }, [bootstrapped, haveKey]);
+
+    function isRateLimited(e){
+      return !!(e && (e.code === 'rate_limited' || /wait before trying again/i.test(String(e && e.message ? e.message : e))));
     }
 
-    function doPair(){
-      setLoading(true); setErr(null);
-      fetchJSON('/onboarding/pair', { method: 'POST', data: {} })
-        .then(function(res){ setLoading(false); setPair(res); try { var staleKey = 'flexilayAcceptedDocs:' + (cfg.shopDomain || ''); if (window.localStorage) window.localStorage.removeItem(staleKey); } catch(_) {} refreshStatus(); refreshSettings(); })
-        .catch(function(e){ setLoading(false); setErr(String(e && e.message ? e.message : e)); });
+    // Registration is automatic and is the BOOTSTRAP step: the /register connector
+    // route (unlike /api/merchant/status, which is gated behind requireApprovedMerchant)
+    // mints the install token server-side, creates the pending merchant, and returns
+    // its status. We can't rely on /status here — it 403s until the merchant is
+    // approved — so we register whenever we don't already hold an API key (= paired).
+    function maybeAutoRegister(){
+      if (autoReg.current) return;
+      if (!base) return;                    // no API base configured — can't register
+      if (cfg.hasApiKey === true) {         // already approved + paired
+        refreshStatus();
+        setBootstrapped(true);
+        return;
+      }
+      autoReg.current = true;
+      // Register (bootstrap), then immediately check approval so pre-approved
+      // stores complete without a manual click. Quiet: don't surface transient errors.
+      doRegister(true).then(function(){ return doPair(true); }).then(function(){ setBootstrapped(true); });
     }
+
+    function doRegister(silent){
+      setLoading(true); if (!silent) { setErr(null); setHint(null); }
+      return fetchJSON('/onboarding/register', { method: 'POST', data: {} })
+        .then(function(res){ setLoading(false); if (!silent) setPair(res); try { var staleKey = 'flexilayAcceptedDocs:' + (cfg.shopDomain || ''); if (window.localStorage) window.localStorage.removeItem(staleKey); } catch(_) {} refreshSettings(); return res; })
+        .catch(function(e){ setLoading(false); if (silent || isRateLimited(e)) return; setErr(String(e && e.message ? e.message : e)); });
+    }
+
+    function doPair(quiet){
+      setLoading(true); if (!quiet) { setErr(null); setHint(null); }
+      return fetchJSON('/onboarding/pair', { method: 'POST', data: {} })
+        .then(function(res){ setLoading(false); setPair(res); try { var staleKey = 'flexilayAcceptedDocs:' + (cfg.shopDomain || ''); if (window.localStorage) window.localStorage.removeItem(staleKey); } catch(_) {} refreshStatus(); refreshSettings(); return res; })
+        .catch(function(e){ setLoading(false); if (quiet) return; if (isRateLimited(e)) { setHint('Checking with FlexiLay… please wait a few seconds and try again.'); return; } setErr(String(e && e.message ? e.message : e)); });
+    }
+
+    // Re-check approval on demand (used by the Refresh / Check Approval buttons).
+    // Pre-approval /status just 403s, so a plain status refresh looks like it does
+    // nothing — pairing is what actually advances the state.
+    function recheck(){ setHint(null); doPair(false); }
 
     function doStripeConnect(){
       setLoading(true); setErr(null);
@@ -168,6 +212,40 @@ class ErrorBoundary extends el.Component {
         next.docs[id] = !next.docs[id];
         return next;
       });
+    }
+
+    // Legal docs open in a modal (not a new tab). The document HTML is fetched
+    // server-side (see /legal proxy) and shown in an isolated srcdoc iframe, then
+    // the merchant accepts inline — matching the Shopify/standalone flow.
+    function openDoc(d){
+      setDocModal({ open:true, id:d.id, title:d.title, loading:true, html:'' });
+      fetchJSON('/legal?doc=' + encodeURIComponent(d.id))
+        .then(function(res){
+          var html = (res && res.ok && res.html) ? String(res.html) : '';
+          setDocModal(function(prev){
+            if (!prev.open || prev.id !== d.id) return prev; // modal changed/closed meanwhile
+            return Object.assign({}, prev, { loading:false, html: html || '<p style="font-family:sans-serif;padding:16px">Could not load this document. Please try again, or email support@flexilay.com.</p>' });
+          });
+        })
+        .catch(function(){
+          setDocModal(function(prev){
+            if (!prev.open || prev.id !== d.id) return prev;
+            return Object.assign({}, prev, { loading:false, html: '<p style="font-family:sans-serif;padding:16px">Could not load this document. Please try again, or email support@flexilay.com.</p>' });
+          });
+        });
+    }
+
+    function closeDoc(){
+      setDocModal({ open:false, id:null, title:'', loading:false, html:'' });
+    }
+
+    function acceptDoc(id){
+      setLegal(function(prev){
+        var next = { docs: Object.assign({}, (prev && prev.docs) ? prev.docs : {}) };
+        next.docs[id] = true;
+        return next;
+      });
+      closeDoc();
     }
 
     function acceptedCount(){
@@ -303,17 +381,30 @@ function saveAcceptance(){
       return hay.indexOf('merchant not found') >= 0 || hay.indexOf('not found') >= 0;
     }
 
-    var stripeConnected = merchantMissing(status) ? false : hasTruthyKey(status, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
-    var step1Complete = merchantMissing(status)
-      ? false
-      : hasTruthyKey(status, ['paired', 'isPaired', 'pairComplete', 'apiKeyPresent', 'hasApiKey', 'registered', 'localApiKeyPresent']) ||
-        !!(pair && pair.ok && (pair.apiKey || pair.paired || pair.registered));
-    var legalsComplete = merchantMissing(status) ? false : savedAllAccepted();
-    var legalsPendingSave = !merchantMissing(status) && allAccepted() && !savedAllAccepted();
-    var onboardingComplete = merchantMissing(status)
-      ? false
-      : (hasTruthyKey(status, ['onboardingComplete', 'onboardingCompleted', 'isOnboardingComplete']) ||
-      (step1Complete && stripeConnected && legalsComplete));
+    // Approval/pairing state is driven by whether we hold an API KEY — the backend
+    // only issues one once the merchant is approved AND paired. /api/merchant/status
+    // is gated behind requireApprovedMerchant (403s until approved), so it is NOT a
+    // reliable pre-approval signal; we read the register/pair response instead.
+    var hasKey = (cfg.hasApiKey === true) || !!(pair && pair.apiKey) || !!(status && status.localApiKeyPresent === true);
+
+    // Status text FlexiLay returned on the register/pair call, plus anything the
+    // (possibly 403) /status body tells us — used only as a secondary signal.
+    var pairStatusStr = (pair && pair.status != null) ? String(pair.status).toLowerCase() : '';
+    var statusBlob = '';
+    try { statusBlob = String((status && (status.raw || status.error || status.message)) || '').toLowerCase(); } catch(_) { statusBlob = ''; }
+
+    var isSuspended = pairStatusStr === 'suspended' || statusBlob.indexOf('suspend') >= 0;
+    var step1Complete = hasKey;
+    var registeredThisSession = autoReg.current || !!(pair && pair.ok);
+    var awaitingApproval = !hasKey && !isSuspended && (pairStatusStr === 'pending' || registeredThisSession || statusBlob.indexOf('pending') >= 0);
+    var settingUp = !hasKey && !isSuspended && !awaitingApproval;     // bootstrapping (registering)
+    var showRetryRegister = !hasKey && !isSuspended && !!err && !loading;
+
+    // Steps 2 & 3 only unlock after approval, when /status + /settings succeed.
+    var stripeConnected = hasTruthyKey(status, ['stripeConnected', 'stripe_connected', 'hasStripeAccount', 'stripeAccountConnected']);
+    var legalsComplete = hasKey && savedAllAccepted();
+    var legalsPendingSave = hasKey && allAccepted() && !savedAllAccepted();
+    var onboardingComplete = step1Complete && stripeConnected && legalsComplete;
 
     // If everything is complete, show a simplified completion screen
     if (onboardingComplete && stripeConnected && legalsComplete) {
@@ -366,10 +457,32 @@ function saveAcceptance(){
     return h('div', null,
       h(PageHeader, {
         title: 'FlexiLay Onboarding',
-        actions: h(comps.Button, { isPrimary: true, isBusy: loading, disabled: loading, onClick: function(){ refreshStatus(); refreshSettings(); } }, 'Refresh')
+        actions: h(comps.Button, { isPrimary: true, isBusy: loading, disabled: loading, onClick: recheck }, 'Refresh')
       }),
 
       err ? h(NoticeBar, { status: 'error' }, err) : null,
+
+      hint ? h(NoticeBar, { status: 'info', dismissible:true }, hint) : null,
+
+      settingUp ? h(NoticeBar, { status:'info', dismissible:false },
+        showRetryRegister
+          ? h('span', null, 'We couldn\'t reach FlexiLay to register your store automatically. ',
+              h('a', { href:'#', onClick:function(e){ e.preventDefault(); recheck(); } }, 'Retry'),
+              ' or email ', h('a', { href:'mailto:support@flexilay.com' }, 'support@flexilay.com'), '.')
+          : h('span', null, 'Registering your store with FlexiLay…')
+      ) : null,
+
+      awaitingApproval ? h(NoticeBar, { status:'warning', dismissible:false },
+        h('strong', null, 'Awaiting FlexiLay approval. '),
+        'Your store has been registered and is pending approval (usually within 24 hours). Once approved, click ',
+        h('strong', null, 'Check Approval'), ' in Step 1 to finish. Taking longer than 24 hours? Email ',
+        h('a', { href:'mailto:support@flexilay.com' }, 'support@flexilay.com'), '.'
+      ) : null,
+
+      isSuspended ? h(NoticeBar, { status:'error', dismissible:false },
+        h('strong', null, 'Your FlexiLay account is suspended. '),
+        'Please email ', h('a', { href:'mailto:support@flexilay.com' }, 'support@flexilay.com'), ' to resolve this.'
+      ) : null,
 
       h(Card, null,
         h('h3', { className:'flexilay-h3' }, 'Welcome — let\'s get you set up'),
@@ -394,14 +507,13 @@ function saveAcceptance(){
       h('div', { className:'flexilay-grid flexilay-grid-3' },
 
         h(Card, null,
-          h('h3', { className:'flexilay-h3' }, 'Step 1 — Register & Pair'),
-          h('p', { className:'flexilay-p' }, 'Register creates/updates your merchant record. Pair returns an API key once approved.'),
+          h('h3', { className:'flexilay-h3' }, 'Step 1 — Registration & Approval'),
+          h('p', { className:'flexilay-p' }, 'Your store is registered with FlexiLay automatically. FlexiLay then reviews and approves your account (usually within 24 hours). This step finishes on its own once approved — or click Check Approval to refresh now.'),
           h('div', { className:'flexilay-row' },
-            h(comps.Button, { isSecondary:true, isBusy:loading, disabled:loading, onClick: doRegister }, 'Register'),
-            h('span', { style:{display:'inline-block', width:8} }),
-            h(comps.Button, { isPrimary:true, isBusy:loading, disabled:loading, onClick: doPair }, 'Pair / Check Approval')
+            h(comps.Button, { isPrimary:true, isBusy:loading, disabled:loading, onClick: recheck }, 'Check Approval')
           ),
-          pair ? h('pre', { className:'flexilay-pre' }, JSON.stringify(pair, null, 2)) : null
+          awaitingApproval ? h('p', { className:'flexilay-small', style:{ marginTop:8 } }, '⏳ Awaiting FlexiLay approval…') : null,
+          settingUp && !showRetryRegister ? h('p', { className:'flexilay-small', style:{ marginTop:8 } }, '⏳ Registering your store…') : null
         ),
 
         h(Card, null,
@@ -415,14 +527,14 @@ function saveAcceptance(){
 
         h(Card, null,
           h('h3', { className:'flexilay-h3' }, 'Step 3 — Accept Legal Documents'),
-          h('p', { className:'flexilay-p' }, 'Open each document, then tick Accepted.'),
+          h('p', { className:'flexilay-p' }, 'View each document, then click Accept.'),
           h('div', { className:'flexilay-legal-list' },
             LEGALS.map(function(d){
               return h('div', { className:'flexilay-legal-item', key:d.id },
                 h('div', { className:'flexilay-legal-title' }, d.title),
                 d.desc ? h('div', { className:'flexilay-small' }, d.desc) : null,
                 h('div', { className:'flexilay-row', style:{marginTop:8} },
-                  h(comps.Button, { isSecondary:true, disabled: !d.url, onClick:function(){ window.open(d.url, '_blank', 'noopener,noreferrer'); } }, 'View'),
+                  h(comps.Button, { isSecondary:true, onClick:function(){ openDoc(d); } }, 'View'),
                   h('span', { style:{display:'inline-block', width:8} }),
                   h('label', { className:'flexilay-check' },
                     h('input', { type:'checkbox', checked: !!(legal && legal.docs && legal.docs[d.id]), onChange:function(){ toggleDoc(d.id); } }),
@@ -441,7 +553,25 @@ function saveAcceptance(){
               ? h(NoticeBar, { status:'warning' }, 'All documents are ticked, but you still need to click Save Acceptance to complete onboarding.')
               : h(NoticeBar, { status:'info' }, 'All documents must be accepted and saved to complete onboarding.'))
         )
-      )
+      ),
+
+      docModal.open ? h(comps.Modal, {
+        title: docModal.title || 'Document',
+        onRequestClose: closeDoc,
+        shouldCloseOnClickOutside: true,
+        className: 'flexilay-doc-modal',
+        style: { maxWidth: 820, width: '92vw' }
+      },
+        docModal.loading
+          ? h('p', { className:'flexilay-p' }, 'Loading…')
+          : h('iframe', { srcDoc: docModal.html, title: docModal.title || 'Document', style: { width:'100%', height:'60vh', border:'1px solid #dcdcde', borderRadius:6, background:'#fff' } }),
+        h('div', { className:'flexilay-row', style:{ marginTop:12, justifyContent:'flex-end' } },
+          h(comps.Button, { isSecondary:true, onClick: closeDoc }, 'Close'),
+          h('span', { style:{display:'inline-block', width:8} }),
+          h(comps.Button, { isPrimary:true, disabled: docModal.loading, onClick:function(){ acceptDoc(docModal.id); } },
+            (legal && legal.docs && legal.docs[docModal.id]) ? 'Accepted ✓' : 'Accept')
+        )
+      ) : null
     );
   }
 

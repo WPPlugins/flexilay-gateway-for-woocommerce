@@ -1,10 +1,10 @@
 === FlexiLay Layby & Payments ===
 Contributors: flexilay
-Tags: layby, laybuy, payment plan, installment payments, woocommerce payment gateway, buy now pay later, stripe payment plan
+Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.4
+Stable tag: 1.3.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,14 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.3.9 =
+* **Legal documents open in a popup:** Viewing a legal document (Merchant Terms, Service Agreement, Privacy Policy) now opens it in a modal on the Onboarding screen with an Accept button, instead of navigating to a separate page.
+
+= 1.3.8 =
+* **Automatic registration:** Your store now registers with FlexiLay automatically when you open the Onboarding screen — no "Register" button to hunt for. Step 1 is now "Registration & Approval" with a single "Check Approval" action.
+* **Approval completes on its own:** Once FlexiLay approves your store, the Onboarding screen now detects it automatically (with a manual "Check Approval" button as a backup). A banner shows while approval is pending, with a reminder to email support@flexilay.com if it takes longer than 24 hours.
+* **Fixes:** Resolved an onboarding deadlock on fresh installs where the screen could show a "couldn't load status" error and never register (the merchant status check is only available after approval, so onboarding now bootstraps via registration instead). Fixed a "please wait before trying again" message when re-checking approval, and the Refresh button now re-checks approval.
 
 = 1.3.4 =
 * **Fix:** Fresh installs can now onboard out of the box. The plugin defaults to the FlexiLay production server (https://my.flexilay.com) when no API base URL has been configured, so the Register & Pair step no longer dead-ends with "API base URL is not configured." Self-hosters can still override this in settings.

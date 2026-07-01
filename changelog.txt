@@ -1,0 +1,28 @@
+*** FlexiLay Layby & Payments Changelog ***
+
+2026-07-01 - version 1.3.9
+* Update - Legal documents (Merchant Terms, Service Agreement, Privacy Policy) now open in a modal on the Onboarding screen with an Accept button, instead of navigating to a separate page.
+
+2026-07-01 - version 1.3.8
+* Added - Automatic registration: your store registers with FlexiLay when you open the Onboarding screen, with no manual Register button.
+* Added - Automatic approval detection with a manual "Check Approval" fallback, plus a banner while approval is pending.
+* Fixed - Onboarding deadlock on fresh installs that could show a "couldn't load status" error and never register.
+* Fixed - "Please wait before trying again" message when re-checking approval; the Refresh button now re-checks approval.
+
+2026-06-30 - version 1.3.4
+* Fixed - Fresh installs now onboard out of the box, defaulting to the FlexiLay production server when no API base URL is configured.
+* Added - Always-visible support contact on every FlexiLay admin screen.
+
+2026-06-30 - version 1.3.3
+* Update - Renamed the plugin to "FlexiLay Layby & Payments".
+
+2026-06-22 - version 1.3.2
+* Fixed - Reinstalling the plugin no longer gets stuck on "Onboarding incomplete" with an "Invalid install token" error.
+
+2026-06-22 - version 1.3.1
+* Update - Verified compatibility with WordPress 7.0.
+
+2026-06-15 - version 1.3.0
+* Added - HMAC-SHA256 webhook signature verification for incoming plan status updates.
+* Update - Order lifecycle now mirrors the Shopify flow (on-hold to processing to completed/cancelled), with order notes for a full audit trail.
+* Fixed - Refund endpoint now calls the correct backend path.

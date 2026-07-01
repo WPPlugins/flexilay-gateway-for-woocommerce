@@ -49,6 +49,11 @@ final class Flexilay_Woo_Rest_Proxy {
 			'permission_callback' => array( __CLASS__, 'perm_manage_woo' ),
 			'callback'            => array( __CLASS__, 'set_crisp' ),
 		) );
+		register_rest_route( 'flexilay/v1', '/legal', array(
+			'methods'             => 'GET',
+			'permission_callback' => array( __CLASS__, 'perm_manage_woo' ),
+			'callback'            => array( __CLASS__, 'get_legal' ),
+		) );
 		register_rest_route( 'flexilay/v1', '/settings', array(
 			array(
 				'methods'             => 'GET',
@@ -112,7 +117,7 @@ final class Flexilay_Woo_Rest_Proxy {
 
 	private static function log( string $message, array $context = array() ) : void {
 		if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
-			error_log( '[FlexiLay] ' . $message . ( $context ? ' | ' . wp_json_encode( $context ) : '' ) );
+			error_log( '[FlexiLay] ' . $message . ( $context ? ' | ' . wp_json_encode( $context ) : '' ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- guarded by WP_DEBUG_LOG for support diagnostics only
 		}
 	}
 
@@ -349,6 +354,39 @@ final class Flexilay_Woo_Rest_Proxy {
 		return rest_ensure_response( $out );
 	}
 
+	/**
+	 * Fetch a FlexiLay legal document server-side and return its HTML so the
+	 * admin app can show it in a modal. Done via wp_remote_get (server-to-server)
+	 * because the /legal/* pages send frame-ancestors that forbid embedding them
+	 * in a cross-origin (merchant-domain) iframe.
+	 */
+	public static function get_legal( WP_REST_Request $req ) {
+		$doc   = sanitize_key( (string) $req->get_param( 'doc' ) );
+		$allow = array( 'merchant-terms', 'merchant-msa', 'privacy-policy' );
+		if ( ! in_array( $doc, $allow, true ) ) {
+			return self::wp_error( 'invalid_doc', 'Unknown document', 400 );
+		}
+
+		$api_base = Flexilay_Woo_Options::get_api_base();
+		if ( $api_base === '' ) {
+			return self::wp_error( 'missing_api_base', 'FlexiLay API base URL is not set', 400 );
+		}
+
+		$url  = rtrim( $api_base, '/' ) . '/legal/' . $doc;
+		$resp = wp_remote_get( $url, array( 'timeout' => 20 ) );
+		if ( is_wp_error( $resp ) ) {
+			return self::wp_error( 'request_failed', $resp->get_error_message(), 502 );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		$body = (string) wp_remote_retrieve_body( $resp );
+		if ( $code >= 400 || $body === '' ) {
+			return self::wp_error( 'fetch_failed', 'Could not load document (HTTP ' . $code . ')', 502 );
+		}
+
+		return rest_ensure_response( array( 'ok' => true, 'doc' => $doc, 'html' => $body, 'url' => $url ) );
+	}
+
 	public static function set_crisp( WP_REST_Request $req ) {
 		$body = $req->get_json_params();
 		$enabled = ! empty( $body['enabled'] );
@@ -383,8 +421,9 @@ final class Flexilay_Woo_Rest_Proxy {
 	}
 
 	public static function onboarding_register( WP_REST_Request $req ) {
-		// Rate limiting
-		if ( self::is_rate_limited( 'register', 30 ) ) {
+		// Rate limiting. Registration is auto-triggered on page load, so keep the
+		// cooldown short enough that a manual reload isn't blocked for long.
+		if ( self::is_rate_limited( 'register', 10 ) ) {
 			return self::wp_error( 'rate_limited', 'Please wait before trying again.', 429 );
 		}
 
@@ -502,8 +541,9 @@ final class Flexilay_Woo_Rest_Proxy {
 	}
 
 	public static function onboarding_pair( WP_REST_Request $req ) {
-		// Rate limiting
-		if ( self::is_rate_limited( 'pair', 30 ) ) {
+		// Rate limiting. Pairing is the lightweight "check approval" call that the
+		// UI polls and the merchant clicks, so keep the cooldown short.
+		if ( self::is_rate_limited( 'pair', 5 ) ) {
 			return self::wp_error( 'rate_limited', 'Please wait before trying again.', 429 );
 		}
 
