@@ -216,6 +216,12 @@ final class Flexilay_Woo_Rest_Proxy {
 			return new WP_Error( 'invalid_signature', 'Invalid webhook signature', array( 'status' => 401 ) );
 		}
 
+		// Order status changes made below must not echo a cancel notification
+		// back to the backend that sent this webhook.
+		if ( class_exists( 'Flexilay_Woo_Order_Lifecycle' ) ) {
+			Flexilay_Woo_Order_Lifecycle::$suppress_notify = true;
+		}
+
 		$body = $req->get_json_params();
 		$plan_id = isset( $body['planId'] ) ? sanitize_text_field( (string) $body['planId'] ) : '';
 		$external_order_id = isset( $body['externalOrderId'] ) ? sanitize_text_field( (string) $body['externalOrderId'] ) : '';
@@ -244,6 +250,15 @@ final class Flexilay_Woo_Rest_Proxy {
 		switch ( $status ) {
 			case 'scheduled':
 			case 'active':
+				// Never resurrect an order that reached a final state on the Woo
+				// side (merchant cancel, unpaid auto-cancel, refund) — surface the
+				// mismatch to the merchant instead of silently overriding it.
+				if ( in_array( $order->get_status(), array( 'cancelled', 'refunded', 'failed' ), true ) ) {
+					$order->update_meta_data( '_flexilay_plan_id', $plan_id );
+					$order->add_order_note( sprintf( 'FlexiLay: plan %s is %s, but this order is %s — review needed (the order status was NOT changed).', $plan_id, $status, $order->get_status() ) );
+					$order->save();
+					return rest_ensure_response( array( 'ok' => true, 'status' => $status, 'skipped' => 'order_final' ) );
+				}
 				// Plan is active — put order on hold, add notes
 				if ( ! in_array( $order->get_status(), array( 'on-hold' ), true ) ) {
 					$order->update_status( 'on-hold', 'FlexiLay: Payment plan active — hold until fully paid.' );
@@ -258,6 +273,11 @@ final class Flexilay_Woo_Rest_Proxy {
 			case 'completed':
 				// Plan fully paid — release hold, mark processing (ready to fulfil)
 				$order->update_meta_data( '_flexilay_status', 'completed' );
+				if ( in_array( $order->get_status(), array( 'cancelled', 'refunded', 'failed' ), true ) ) {
+					$order->add_order_note( sprintf( 'FlexiLay: plan %s is fully paid, but this order is %s — review needed (the order status was NOT changed).', $plan_id, $order->get_status() ) );
+					$order->save();
+					return rest_ensure_response( array( 'ok' => true, 'status' => $status, 'skipped' => 'order_final' ) );
+				}
 				if ( in_array( $order->get_status(), array( 'on-hold', 'pending' ), true ) ) {
 					$order->update_status( 'processing', 'FlexiLay: Plan fully paid — ready to fulfil.' );
 				}
@@ -705,14 +725,4 @@ final class Flexilay_Woo_Rest_Proxy {
 		return rest_ensure_response( $out );
 	}
 
-	// -----------------------------------------------------------------------
-	// ORDER STATUS (admin-triggered, requires manage_woocommerce)
-	// -----------------------------------------------------------------------
-
-	public static function order_set_status( WP_REST_Request $req ) {
-		// This endpoint is intentionally removed.
-		// Order status is now managed exclusively through the webhook_plan_status endpoint
-		// which requires HMAC signature verification from the FlexiLay backend.
-		return self::wp_error( 'deprecated', 'Use the webhook endpoint for order status updates.', 410 );
-	}
 }

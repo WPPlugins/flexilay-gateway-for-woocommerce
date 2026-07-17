@@ -871,11 +871,7 @@ async function doCancel(plan){
       try{
         var r = await fetchJSON('/plans/' + encodeURIComponent(plan.id) + '/cancel', { method:'POST', data:{} });
         if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || 'Cancel failed');
-        // Best-effort: update Woo order status immediately
-        try {
-          var oid = parseInt(String(plan.externalOrderId||''),10);
-          if (oid) await fetchJSON('/orders/' + oid + '/status', { method:'POST', data:{ status:'cancelled' } });
-        } catch(_) {}
+        // Woo order status is updated by the backend's plan-status webhook.
         closeModal();
         load();
       }catch(e){
@@ -935,11 +931,7 @@ async function submitManualCreate(){
       try{
         var r = await fetchJSON('/plans/' + encodeURIComponent(plan.id) + '/delete-pending', { method:'POST', data:{} });
         if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || 'Delete failed');
-        // Best-effort: update Woo order status immediately
-        try {
-          var oid = parseInt(String(plan.externalOrderId||''),10);
-          if (oid) await fetchJSON('/orders/' + oid + '/status', { method:'POST', data:{ status:'cancelled' } });
-        } catch(_) {}
+        // Woo order status is updated by the backend's plan-status webhook.
         closeModal();
         load();
       }catch(e){
@@ -1143,9 +1135,16 @@ createOpen ? h(comps.Modal, {
             h(comps.Button, { isSecondary:true, disabled: acting, onClick:function(){ copyText('Plan link', buildCustomerLink(selected)); } }, 'Copy plan link'),
             h(comps.Button, { isSecondary:true, disabled: acting, onClick:function(){ copyText('Setup link', buildSetupLink(selected)); } }, 'Copy setup link'),
             h(comps.Button, { isSecondary:true, onClick: closeModal, disabled: acting }, 'Close'),
-            (String(selected.status||'').toLowerCase() === 'draft' || String(selected.status||'').toLowerCase() === 'abandoned')
-              ? h(comps.Button, { isDestructive:true, onClick:function(){ doDeletePending(selected); }, isBusy: acting, disabled: acting }, 'Delete pending')
-              : h(comps.Button, { isDestructive:true, onClick:function(){ doCancel(selected); }, isBusy: acting, disabled: acting }, 'Cancel plan')
+            (function(){
+              // No destructive action on final-state plans (the backend rejects
+              // cancelling a completed plan with 409 anyway).
+              var st = String(selected.status||'').toLowerCase();
+              if (st === 'completed' || st === 'cancelled' || st === 'expired' || st === 'refunded' || st === 'deleted') return '';
+              if (st === 'draft' || st === 'abandoned') {
+                return h(comps.Button, { isDestructive:true, onClick:function(){ doDeletePending(selected); }, isBusy: acting, disabled: acting }, 'Delete pending');
+              }
+              return h(comps.Button, { isDestructive:true, onClick:function(){ doCancel(selected); }, isBusy: acting, disabled: acting }, 'Cancel plan');
+            })()
           )
         )
       ) : null

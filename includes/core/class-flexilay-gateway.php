@@ -118,9 +118,15 @@ class Flexilay_WC_Gateway extends WC_Payment_Gateway {
 			'shippingTitle'     => $shipping_title,
 			'shippingPriceCents'=> $shipping_cents,
 			'rawOrderJson'      => array(
-				'woocommerce' => true,
-				'orderId'     => (string) $order->get_id(),
-				'siteUrl'     => home_url(),
+				'woocommerce'      => true,
+				'orderId'          => (string) $order->get_id(),
+				'siteUrl'          => home_url(),
+				// Completion leg: FlexiLay's success page sends the customer to
+				// Woo's order-received (thank-you) page, where the cart is emptied.
+				'orderReceivedUrl' => $order->get_checkout_order_received_url(),
+				// Cancel leg: "Cancel & return to store" on the FlexiLay setup
+				// page lands back on checkout with the cart intact.
+				'checkoutUrl'      => wc_get_checkout_url(),
 			),
 		);
 
@@ -179,6 +185,17 @@ class Flexilay_WC_Gateway extends WC_Payment_Gateway {
 			wc_add_notice( __( 'FlexiLay did not return a redirect URL. Please contact the store owner.', 'flexilay-gateway-for-woocommerce' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
+
+		// Record the plan identity NOW (not just when the first webhook lands) so
+		// order-side lifecycle hooks (e.g. Woo's unpaid-order auto-cancel) can
+		// tell the FlexiLay backend which plan to cancel.
+		if ( ! empty( $data['planId'] ) && is_string( $data['planId'] ) ) {
+			$order->update_meta_data( '_flexilay_plan_id', sanitize_text_field( $data['planId'] ) );
+		}
+		if ( ! empty( $data['publicToken'] ) && is_string( $data['publicToken'] ) ) {
+			$order->update_meta_data( '_flexilay_plan_token', sanitize_text_field( $data['publicToken'] ) );
+		}
+		$order->update_meta_data( '_flexilay_status', 'draft' );
 
 		$order->update_status( 'pending', __( 'Awaiting FlexiLay schedule setup.', 'flexilay-gateway-for-woocommerce' ) );
 

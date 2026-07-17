@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.9
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,12 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.0 =
+* **Smoother checkout hand-back:** After completing plan setup, customers now land on your store's normal order-received (thank-you) page and their cart is emptied. A new "Cancel & return to store" link on the FlexiLay setup page brings customers straight back to your checkout — cart intact — if they change their mind.
+* **Respects your Hold Stock setting:** If WooCommerce auto-cancels an unpaid order (or you cancel it in wp-admin) before the customer finishes plan setup, FlexiLay now cancels the unpaid plan too — the setup link stops working and no reminder emails are sent. Set WooCommerce's "Hold Stock" option to control how long customers have to complete setup.
+* **Order history you can trust:** A FlexiLay status update can no longer put a cancelled or refunded order back on hold. If a plan and its order ever disagree (for example the plan is paid but the order was cancelled), FlexiLay adds a clear "review needed" note instead of changing the order.
+* **Admin tidy-ups:** The "Cancel plan" button no longer appears on completed or cancelled plans (cancelling a completed plan was already rejected by FlexiLay), and some obsolete internal calls were removed.
 
 = 1.3.9 =
 * **Legal documents open in a popup:** Viewing a legal document (Merchant Terms, Service Agreement, Privacy Policy) now opens it in a modal on the Onboarding screen with an Accept button, instead of navigating to a separate page.
