@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,10 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.1 =
+* **Ready to sell the moment setup finishes:** The FlexiLay payment method now switches itself on the first time onboarding completes (approval, pairing and Stripe connected) — no more hunting for the enable toggle. If you enable or disable it manually in WooCommerce → Settings → Payments, your choice is always respected from then on.
+* **Setup visibility for support:** The plugin now lets FlexiLay know whether the payment method is enabled at your checkout, so our team can proactively help stores that finished setup but aren't offering FlexiLay yet.
 
 = 1.4.0 =
 * **Smoother checkout hand-back:** After completing plan setup, customers now land on your store's normal order-received (thank-you) page and their cart is emptied. A new "Cancel & return to store" link on the FlexiLay setup page brings customers straight back to your checkout — cart intact — if they change their mind.

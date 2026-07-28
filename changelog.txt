@@ -1,5 +1,9 @@
 *** FlexiLay Layby & Payments Changelog ***
 
+2026-07-28 - version 1.4.1
+* Added - The FlexiLay payment method switches on automatically the first time onboarding completes (approval, pairing and Stripe connected). Enabling/disabling it manually in WooCommerce settings is always respected afterwards.
+* Added - The plugin reports whether the FlexiLay payment method is enabled at checkout back to FlexiLay, so support can help stores that finished setup but aren't offering FlexiLay yet.
+
 2026-07-17 - version 1.4.0
 * Added - Customers now return to your store's order-received (thank-you) page after completing plan setup, and their cart is emptied.
 * Added - "Cancel & return to store" link on the FlexiLay setup page brings customers back to your checkout with their cart intact.

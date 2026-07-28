@@ -5,7 +5,7 @@
  * Description:       FlexiLay lay-buy payment gateway for WooCommerce. Creates a FlexiLay plan and redirects the customer to set up their flexible lay-buy schedule.
  * Author:            FlexiLay Pty Ltd
  * Author URI:        https://flexilay.com/
- * Version:           1.4.0
+ * Version:           1.4.1
  * Text Domain:       flexilay-gateway-for-woocommerce
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FLEXILAY_WOO_PLUGIN_VERSION', '1.4.0' );
+define( 'FLEXILAY_WOO_PLUGIN_VERSION', '1.4.1' );
 define( 'FLEXILAY_WOO_PLUGIN_FILE', __FILE__ );
 define( 'FLEXILAY_WOO_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXILAY_WOO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -35,6 +35,7 @@ add_action( 'before_woocommerce_init', function () {
 // Core (safe even if WooCommerce isn't loaded yet).
 require_once FLEXILAY_WOO_PLUGIN_DIR . 'includes/core/class-flexilay-options.php';
 require_once FLEXILAY_WOO_PLUGIN_DIR . 'includes/core/class-flexilay-node-client.php';
+require_once FLEXILAY_WOO_PLUGIN_DIR . 'includes/core/class-flexilay-gateway-state.php';
 require_once FLEXILAY_WOO_PLUGIN_DIR . 'includes/rest/class-flexilay-rest-proxy.php';
 require_once FLEXILAY_WOO_PLUGIN_DIR . 'includes/admin/class-flexilay-admin.php';
 
@@ -42,6 +43,7 @@ add_action( 'plugins_loaded', function () {
 	// These are safe without WooCommerce classes.
 	Flexilay_Woo_Options::init();
 	Flexilay_Woo_Node_Client::init();
+	Flexilay_Woo_Gateway_State::init();
 	Flexilay_Woo_Rest_Proxy::init();
 	Flexilay_Woo_Admin::init();
 }, 5 );

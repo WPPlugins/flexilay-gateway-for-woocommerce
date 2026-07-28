@@ -362,6 +362,16 @@ final class Flexilay_Woo_Rest_Proxy {
 			}
 		}
 
+		// Gateway state sync: auto-enable once when onboarding completes, and
+		// keep the backend informed of the current enabled state (no-ops when
+		// unpaired or unchanged). Status is polled on every FlexiLay admin
+		// page load, so a Stripe-connect return trips the auto-enable promptly.
+		if ( ! $missing && class_exists( 'Flexilay_Woo_Gateway_State' ) ) {
+			Flexilay_Woo_Gateway_State::maybe_auto_enable( $out );
+			Flexilay_Woo_Gateway_State::report_current_state();
+			$out['gatewayEnabled'] = Flexilay_Woo_Gateway_State::is_gateway_enabled();
+		}
+
 		return rest_ensure_response( $out );
 	}
 
