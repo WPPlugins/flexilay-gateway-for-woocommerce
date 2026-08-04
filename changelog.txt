@@ -1,5 +1,11 @@
 *** FlexiLay Layby & Payments Changelog ***
 
+2026-08-04 - version 1.4.2
+* Added - Checkout now shows the "LayBy powered by FlexiLay" or "Lay-A-Way powered by FlexiLay" lockup beside the payment method, on both the classic and block-based checkouts. It follows the branding mode set in the FlexiLay dashboard.
+* Changed - Default payment method description is now "Pay over instalments with LayBy" (or Lay-A-Way) instead of naming a fixed number of payments. Customised titles and descriptions are untouched.
+* Changed - Wording cleanup: "lay-buy" replaced with LayBy / Lay-A-Way in the plugin header, readme, admin method description and the Blocks fallback title.
+* Dev - Branding mode is mirrored locally from /api/merchant/status so checkout never makes an HTTP call while rendering.
+
 2026-07-28 - version 1.4.1
 * Added - The FlexiLay payment method switches on automatically the first time onboarding completes (approval, pairing and Stripe connected). Enabling/disabling it manually in WooCommerce settings is always respected afterwards.
 * Added - The plugin reports whether the FlexiLay payment method is enabled at checkout back to FlexiLay, so support can help stores that finished setup but aren't offering FlexiLay yet.

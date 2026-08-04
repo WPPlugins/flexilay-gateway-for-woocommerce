@@ -1,11 +1,12 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
 
 final class Flexilay_Woo_Node_Client {
 
-	public static function init() : void {}
+	public static function init(): void {}
 
-	public static function get_signing_secret() : string {
+	public static function get_signing_secret(): string {
 		$secret = trim( Flexilay_Woo_Options::get_install_token() );
 		if ( $secret === '' ) {
 			$secret = trim( Flexilay_Woo_Options::get_api_key() );
@@ -34,10 +35,13 @@ final class Flexilay_Woo_Node_Client {
 		);
 	}
 
-	public static function request( string $method, string $path, array $args = array(), string $return_to = 'wp-admin' ) : array {
+	public static function request( string $method, string $path, array $args = array(), string $return_to = 'wp-admin' ): array {
 		$api_base = Flexilay_Woo_Options::get_api_base();
 		if ( $api_base === '' ) {
-			return array( 'ok' => false, 'error' => 'missing_api_base' );
+			return array(
+				'ok'    => false,
+				'error' => 'missing_api_base',
+			);
 		}
 
 		$method = strtoupper( $method );
@@ -77,7 +81,10 @@ final class Flexilay_Woo_Node_Client {
 
 		$resp = wp_remote_request( $url, $req );
 		if ( is_wp_error( $resp ) ) {
-			return array( 'ok' => false, 'error' => $resp->get_error_message() );
+			return array(
+				'ok'    => false,
+				'error' => $resp->get_error_message(),
+			);
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $resp );

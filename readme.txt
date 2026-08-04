@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,7 +60,7 @@ A **FlexiLay** menu item will appear in WooCommerce admin once installed.
 == Frequently Asked Questions ==
 
 = What is FlexiLay? =
-FlexiLay is a **lay-buy / instalment scheduling platform** that allows customers to pay a deposit and complete the remaining payments over time **before goods are supplied**.
+FlexiLay is a **LayBy / Lay-A-Way instalment scheduling platform** that allows customers to pay a deposit and complete the remaining payments over time **before goods are supplied**.
 
 FlexiLay does not provide credit and is not a BNPL service.
 
@@ -142,7 +142,7 @@ No WordPress credentials are shared.
 ---
 
 = Does FlexiLay work with subscriptions? =
-No. FlexiLay is designed for lay-buy style purchases where goods are supplied **after payment completion**.
+No. FlexiLay is designed for LayBy and Lay-A-Way style purchases where goods are supplied **after payment completion**.
 
 ---
 
@@ -174,7 +174,7 @@ If the FlexiLay API cannot be reached:
 ---
 
 = Is FlexiLay a Buy Now Pay Later (BNPL) service? =
-No. FlexiLay is a **lay-buy platform**, not a lending product.
+No. FlexiLay is a **LayBy / Lay-A-Way platform**, not a lending product.
 
 ---
 
@@ -202,6 +202,10 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.2 =
+* **Your FlexiLay branding now shows at checkout:** The payment method displays the "LayBy powered by FlexiLay" or "Lay-A-Way powered by FlexiLay" logo, matching whichever wording you have chosen in your FlexiLay dashboard. Works on both the classic checkout and the newer block-based checkout.
+* **Consistent wording:** The default payment method description now reads "Pay over instalments with LayBy" (or Lay-A-Way), instead of naming a fixed number of payments — your customers choose their own schedule within the limits you set. If you have customised the title or description, your wording is kept.
 
 = 1.4.1 =
 * **Ready to sell the moment setup finishes:** The FlexiLay payment method now switches itself on the first time onboarding completes (approval, pairing and Stripe connected) — no more hunting for the enable toggle. If you enable or disable it manually in WooCommerce → Settings → Payments, your choice is always respected from then on.

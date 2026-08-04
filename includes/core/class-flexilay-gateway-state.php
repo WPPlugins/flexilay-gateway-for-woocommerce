@@ -1,5 +1,6 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
 
 /**
  * Tracks whether the FlexiLay payment gateway is enabled at checkout, keeps
@@ -14,7 +15,7 @@ final class Flexilay_Woo_Gateway_State {
 	/** WooCommerce's own settings option for our gateway (id "flexilay"). */
 	const GATEWAY_OPTION = 'woocommerce_flexilay_settings';
 
-	public static function init() : void {
+	public static function init(): void {
 		// Fires after the merchant saves our gateway's settings in
 		// WooCommerce → Settings → Payments — report the (possibly changed)
 		// enabled state immediately, and treat the save as a deliberate
@@ -22,12 +23,12 @@ final class Flexilay_Woo_Gateway_State {
 		add_action( 'woocommerce_update_options_payment_gateways_flexilay', array( __CLASS__, 'on_gateway_settings_saved' ), 20 );
 	}
 
-	public static function is_gateway_enabled() : bool {
+	public static function is_gateway_enabled(): bool {
 		$settings = get_option( self::GATEWAY_OPTION, array() );
 		return is_array( $settings ) && isset( $settings['enabled'] ) && 'yes' === $settings['enabled'];
 	}
 
-	private static function set_gateway_enabled( bool $enabled ) : void {
+	private static function set_gateway_enabled( bool $enabled ): void {
 		$settings = get_option( self::GATEWAY_OPTION, array() );
 		if ( ! is_array( $settings ) ) {
 			$settings = array();
@@ -36,7 +37,7 @@ final class Flexilay_Woo_Gateway_State {
 		update_option( self::GATEWAY_OPTION, $settings );
 	}
 
-	public static function on_gateway_settings_saved() : void {
+	public static function on_gateway_settings_saved(): void {
 		// A manual save (either direction) locks out future auto-enables.
 		Flexilay_Woo_Options::set( 'gateway_auto_enable_done', time() );
 		self::report_current_state( true );
@@ -46,7 +47,7 @@ final class Flexilay_Woo_Gateway_State {
 	 * Auto-enable the gateway the first time backend status shows onboarding
 	 * is fully complete. $status is the /api/merchant/status response.
 	 */
-	public static function maybe_auto_enable( array $status ) : void {
+	public static function maybe_auto_enable( array $status ): void {
 		if ( self::is_gateway_enabled() ) {
 			return;
 		}
@@ -70,7 +71,7 @@ final class Flexilay_Woo_Gateway_State {
 	 * the store is paired (the endpoint requires an approved merchant), and —
 	 * unless $force — when the last successfully reported value is unchanged.
 	 */
-	public static function report_current_state( bool $force = false ) : void {
+	public static function report_current_state( bool $force = false ): void {
 		if ( trim( (string) Flexilay_Woo_Options::get_api_key() ) === '' ) {
 			return;
 		}
@@ -82,12 +83,16 @@ final class Flexilay_Woo_Gateway_State {
 			return;
 		}
 
-		$out = Flexilay_Woo_Node_Client::request( 'POST', '/api/merchant/gateway-status', array(
-			'body' => array(
-				'enabled'       => $enabled,
-				'pluginVersion' => defined( 'FLEXILAY_WOO_PLUGIN_VERSION' ) ? FLEXILAY_WOO_PLUGIN_VERSION : '',
-			),
-		) );
+		$out = Flexilay_Woo_Node_Client::request(
+			'POST',
+			'/api/merchant/gateway-status',
+			array(
+				'body' => array(
+					'enabled'       => $enabled,
+					'pluginVersion' => defined( 'FLEXILAY_WOO_PLUGIN_VERSION' ) ? FLEXILAY_WOO_PLUGIN_VERSION : '',
+				),
+			)
+		);
 
 		if ( is_array( $out ) && ! empty( $out['ok'] ) ) {
 			Flexilay_Woo_Options::set( 'gateway_last_reported', $current );

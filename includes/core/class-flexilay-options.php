@@ -1,5 +1,6 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
 
 final class Flexilay_Woo_Options {
 	const OPTION_KEY = 'flexilay_woo_settings';
@@ -9,17 +10,17 @@ final class Flexilay_Woo_Options {
 	// saving a valid https api_base in the plugin settings.
 	const DEFAULT_API_BASE = 'https://my.flexilay.com';
 
-	public static function init() : void {
+	public static function init(): void {
 		// Migrate legacy gateway settings once.
 		self::maybe_migrate_legacy_gateway_settings();
 	}
 
-	public static function get_all() : array {
+	public static function get_all(): array {
 		$opts = get_option( self::OPTION_KEY, array() );
 		return is_array( $opts ) ? $opts : array();
 	}
 
-	public static function update_all( array $opts ) : bool {
+	public static function update_all( array $opts ): bool {
 		return update_option( self::OPTION_KEY, $opts, false );
 	}
 
@@ -28,13 +29,13 @@ final class Flexilay_Woo_Options {
 		return array_key_exists( $key, $opts ) ? $opts[ $key ] : $default;
 	}
 
-	public static function set( string $key, $value ) : bool {
+	public static function set( string $key, $value ): bool {
 		$opts         = self::get_all();
 		$opts[ $key ] = $value;
 		return self::update_all( $opts );
 	}
 
-	public static function sanitize_api_base( string $api ) : string {
+	public static function sanitize_api_base( string $api ): string {
 		$api = trim( $api );
 		if ( $api === '' ) {
 			return '';
@@ -56,10 +57,8 @@ final class Flexilay_Woo_Options {
 			if ( ! in_array( $scheme, array( 'https', 'http' ), true ) ) {
 				return '';
 			}
-		} else {
-			if ( $scheme !== 'https' ) {
+		} elseif ( $scheme !== 'https' ) {
 				return '';
-			}
 		}
 
 		$normalized = $scheme . '://' . strtolower( (string) $parts['host'] );
@@ -73,7 +72,7 @@ final class Flexilay_Woo_Options {
 		return rtrim( $normalized, '/' );
 	}
 
-	public static function get_api_base() : string {
+	public static function get_api_base(): string {
 		// Fall back to the production server whenever the stored value is empty
 		// or invalid. This covers fresh installs (key never set), reinstalls
 		// (uninstall.php may persist an empty api_base), and bad input.
@@ -84,7 +83,7 @@ final class Flexilay_Woo_Options {
 		return $base;
 	}
 
-	public static function get_shop_domain() : string {
+	public static function get_shop_domain(): string {
 		$shop = (string) self::get( 'shop_domain', '' );
 		$shop = trim( $shop );
 		if ( $shop !== '' ) {
@@ -99,7 +98,7 @@ final class Flexilay_Woo_Options {
 		return 'woocommerce:' . strtolower( (string) $host );
 	}
 
-	public static function ensure_install_token() : string {
+	public static function ensure_install_token(): string {
 		$token = (string) self::get( 'install_token', '' );
 		$token = trim( $token );
 		if ( $token !== '' ) {
@@ -110,26 +109,46 @@ final class Flexilay_Woo_Options {
 		return $token;
 	}
 
-	public static function get_install_token() : string {
+	public static function get_install_token(): string {
 		return (string) self::get( 'install_token', '' );
 	}
 
-	public static function get_api_key() : string {
+	/**
+	 * Customer-facing branding mode ("layby" or "layaway"), cached from
+	 * /api/merchant/status. FlexiLay owns this setting; the plugin only mirrors it
+	 * so checkout can pick a lockup without making an HTTP call while rendering.
+	 *
+	 * WooCommerce may not use "payments" mode, so anything else becomes "layby" —
+	 * the same default FlexiLay applies for storefront platforms.
+	 */
+	public static function get_branding_mode(): string {
+		$mode = (string) self::get( 'branding_mode', 'layby' );
+		return in_array( $mode, array( 'layby', 'layaway' ), true ) ? $mode : 'layby';
+	}
+
+	public static function set_branding_mode( string $mode ): bool {
+		if ( ! in_array( $mode, array( 'layby', 'layaway' ), true ) ) {
+			return false;
+		}
+		return self::set( 'branding_mode', $mode );
+	}
+
+	public static function get_api_key(): string {
 		return (string) self::get( 'api_key', '' );
 	}
 
-	public static function get_enable_crisp() : bool {
+	public static function get_enable_crisp(): bool {
 		$opts = self::get_all();
 		return ! empty( $opts['enable_crisp'] );
 	}
 
-	public static function set_enable_crisp( bool $enabled ) : bool {
+	public static function set_enable_crisp( bool $enabled ): bool {
 		$opts                 = self::get_all();
 		$opts['enable_crisp'] = $enabled ? 1 : 0;
 		return self::update_all( $opts );
 	}
 
-	public static function maybe_migrate_legacy_gateway_settings() : void {
+	public static function maybe_migrate_legacy_gateway_settings(): void {
 		$opts = self::get_all();
 		if ( ! empty( $opts ) ) {
 			if ( isset( $opts['api_base'] ) ) {

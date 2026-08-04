@@ -1,14 +1,15 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
 
 final class Flexilay_Woo_Admin {
 
-	public static function init() : void {
+	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 	}
 
-	public static function menu() : void {
+	public static function menu(): void {
 		$cap  = 'manage_woocommerce';
 		$slug = 'flexilay';
 
@@ -50,11 +51,11 @@ final class Flexilay_Woo_Admin {
 		);
 	}
 
-	public static function render_app() : void {
+	public static function render_app(): void {
 		echo '<div class="wrap"><div id="flexilay-admin-app"><div class="flexilay-admin-shell"></div></div></div>';
 	}
 
-	public static function enqueue( string $hook ) : void {
+	public static function enqueue( string $hook ): void {
 		// Only load on our pages.
 		if ( strpos( $hook, 'flexilay' ) === false ) {
 			return;
@@ -75,23 +76,27 @@ final class Flexilay_Woo_Admin {
 			true
 		);
 
-		wp_localize_script( 'flexilay-admin-app', 'flexilayAdmin', array(
-			'restRoot'            => esc_url_raw( rest_url( 'flexilay/v1' ) ),
-			'pluginUrl'           => FLEXILAY_WOO_PLUGIN_URL,
-			'nonce'               => wp_create_nonce( 'wp_rest' ),
-			'apiBase'             => Flexilay_Woo_Options::get_api_base(),
-			'shopDomain'          => Flexilay_Woo_Options::get_shop_domain(),
-			'hasToken'            => Flexilay_Woo_Options::get_install_token() !== '',
-			'hasApiKey'           => Flexilay_Woo_Options::get_api_key() !== '',
-			'enableCrisp'         => Flexilay_Woo_Options::get_enable_crisp(),
-			'crispWebsiteId'      => '85971abe-f421-422f-a712-a8c447380beb',
-			'crispThemeColor'     => '#2563eb',
-			'onboardingVideoUrl'  => '',
-			'checkoutVideoUrl'    => '',
-			'legalTosUrl'         => '',
-			'legalMsaUrl'         => '',
-			'legalPrivacyUrl'     => '',
-		) );
+		wp_localize_script(
+			'flexilay-admin-app',
+			'flexilayAdmin',
+			array(
+				'restRoot'           => esc_url_raw( rest_url( 'flexilay/v1' ) ),
+				'pluginUrl'          => FLEXILAY_WOO_PLUGIN_URL,
+				'nonce'              => wp_create_nonce( 'wp_rest' ),
+				'apiBase'            => Flexilay_Woo_Options::get_api_base(),
+				'shopDomain'         => Flexilay_Woo_Options::get_shop_domain(),
+				'hasToken'           => Flexilay_Woo_Options::get_install_token() !== '',
+				'hasApiKey'          => Flexilay_Woo_Options::get_api_key() !== '',
+				'enableCrisp'        => Flexilay_Woo_Options::get_enable_crisp(),
+				'crispWebsiteId'     => '85971abe-f421-422f-a712-a8c447380beb',
+				'crispThemeColor'    => '#2563eb',
+				'onboardingVideoUrl' => '',
+				'checkoutVideoUrl'   => '',
+				'legalTosUrl'        => '',
+				'legalMsaUrl'        => '',
+				'legalPrivacyUrl'    => '',
+			)
+		);
 
 		if ( Flexilay_Woo_Options::get_enable_crisp() ) {
 			wp_enqueue_script(
@@ -102,11 +107,15 @@ final class Flexilay_Woo_Admin {
 				true
 			);
 
-			wp_localize_script( 'flexilay-admin-crisp', 'flexilayAdminCrisp', array(
-				'websiteId'  => '85971abe-f421-422f-a712-a8c447380beb',
-				'themeColor' => '#2563eb',
-				'shopDomain' => Flexilay_Woo_Options::get_shop_domain(),
-			) );
+			wp_localize_script(
+				'flexilay-admin-crisp',
+				'flexilayAdminCrisp',
+				array(
+					'websiteId'  => '85971abe-f421-422f-a712-a8c447380beb',
+					'themeColor' => '#2563eb',
+					'shopDomain' => Flexilay_Woo_Options::get_shop_domain(),
+				)
+			);
 		}
 	}
 }

@@ -1,5 +1,6 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
 
 /**
  * Order lifecycle glue between WooCommerce and the FlexiLay backend.
@@ -25,7 +26,7 @@ final class Flexilay_Woo_Order_Lifecycle {
 	 */
 	public static $suppress_notify = false;
 
-	public static function init() : void {
+	public static function init(): void {
 		add_action( 'woocommerce_thankyou_flexilay', array( __CLASS__, 'empty_cart_on_thankyou' ) );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'notify_backend_order_dead' ) );
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'notify_backend_order_dead' ) );
@@ -36,7 +37,7 @@ final class Flexilay_Woo_Order_Lifecycle {
 	 * page. WooCommerce core clears the cart there when the order key matches;
 	 * this covers themes/setups where that doesn't fire.
 	 */
-	public static function empty_cart_on_thankyou( $order_id ) : void {
+	public static function empty_cart_on_thankyou( $order_id ): void {
 		if ( function_exists( 'WC' ) && WC()->cart && ! WC()->cart->is_empty() ) {
 			WC()->cart->empty_cart();
 		}
@@ -48,7 +49,7 @@ final class Flexilay_Woo_Order_Lifecycle {
 	 * emails). If the plan already has payments the backend refuses (409) and
 	 * we surface that mismatch to the merchant as an order note.
 	 */
-	public static function notify_backend_order_dead( $order_id ) : void {
+	public static function notify_backend_order_dead( $order_id ): void {
 		if ( self::$suppress_notify ) {
 			return; // this status change came from the FlexiLay webhook itself
 		}

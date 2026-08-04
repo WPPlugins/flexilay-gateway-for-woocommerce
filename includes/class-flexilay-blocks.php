@@ -14,7 +14,7 @@ if ( ! class_exists( '\Automattic\WooCommerce\Blocks\Payments\Integrations\Abstr
 	// Blocks not available; keep plugin activation safe.
 	if ( ! class_exists( 'Flexilay_Blocks' ) ) {
 		final class Flexilay_Blocks {
-			public static function init() : void {
+			public static function init(): void {
 				// no-op
 			}
 		}
@@ -30,10 +30,10 @@ final class FlexiLay_Blocks_Payment_Method extends AbstractPaymentMethodType {
 	protected $name = 'flexilay';
 
 	/** @var array */
-	protected $settings = [];
+	protected $settings = array();
 
 	public function initialize() {
-		$this->settings = get_option( 'woocommerce_flexilay_settings', [] );
+		$this->settings = get_option( 'woocommerce_flexilay_settings', array() );
 	}
 
 	public function is_active() {
@@ -44,7 +44,7 @@ final class FlexiLay_Blocks_Payment_Method extends AbstractPaymentMethodType {
 			return $enabled;
 		}
 		$enabled = strtolower( (string) $enabled );
-		return in_array( $enabled, [ 'yes', '1', 'on', 'true' ], true );
+		return in_array( $enabled, array( 'yes', '1', 'on', 'true' ), true );
 	}
 
 	public function get_payment_method_script_handles() {
@@ -53,35 +53,44 @@ final class FlexiLay_Blocks_Payment_Method extends AbstractPaymentMethodType {
 		wp_register_script(
 			$handle,
 			plugins_url( '../assets/js/blocks.js', __FILE__ ),
-			[ 'wc-blocks-registry', 'wc-settings', 'wp-element', 'wp-i18n' ],
+			array( 'wc-blocks-registry', 'wc-settings', 'wp-element', 'wp-i18n' ),
 			defined( 'FLEXILAY_WOO_PLUGIN_VERSION' ) ? FLEXILAY_WOO_PLUGIN_VERSION : null,
 			true
 		);
 
-		return [ $handle ];
+		return array( $handle );
 	}
 
 	public function get_payment_method_data() {
 		$title       = $this->settings['title'] ?? __( 'FlexiLay', 'flexilay-gateway-for-woocommerce' );
 		$description = $this->settings['description'] ?? __( 'Choose your deposit and payment schedule with FlexiLay.', 'flexilay-gateway-for-woocommerce' );
+		// Blocks is a separate registration from the classic gateway: setting
+		// $this->icon does nothing here, so the URL has to be handed to the JS.
+		$mode     = Flexilay_Woo_Options::get_branding_mode();
+		$logo     = plugins_url( 'assets/img/' . $mode . '-powered-by-flexilay.png', FLEXILAY_WOO_PLUGIN_FILE );
+		$logo_alt = 'layaway' === $mode
+			? __( 'Lay-A-Way powered by FlexiLay', 'flexilay-gateway-for-woocommerce' )
+			: __( 'LayBy powered by FlexiLay', 'flexilay-gateway-for-woocommerce' );
 
-		return [
+		return array(
 			'title'       => $title,
 			'description' => $description,
-			'supports'    => [
-				'features' => [ 'products' ],
-			],
-		];
+			'logoUrl'     => $logo,
+			'logoAlt'     => $logo_alt,
+			'supports'    => array(
+				'features' => array( 'products' ),
+			),
+		);
 	}
 }
 
 if ( ! class_exists( 'Flexilay_Blocks' ) ) {
 	final class Flexilay_Blocks {
-		public static function init() : void {
-			add_action( 'woocommerce_blocks_loaded', [ __CLASS__, 'register_payment_method' ] );
+		public static function init(): void {
+			add_action( 'woocommerce_blocks_loaded', array( __CLASS__, 'register_payment_method' ) );
 		}
 
-		public static function register_payment_method() : void {
+		public static function register_payment_method(): void {
 			if ( ! class_exists( '\Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry' ) ) {
 				return;
 			}
@@ -91,7 +100,13 @@ if ( ! class_exists( 'Flexilay_Blocks' ) ) {
 					try {
 						$payment_method_registry->register( new FlexiLay_Blocks_Payment_Method() );
 					} catch ( \Throwable $e ) {
-						// Keep checkout resilient.
+						// Never let a registration failure break the whole checkout: without
+						// FlexiLay the customer can still pay another way, but a fatal here
+						// would take the block checkout down entirely. Surface it when
+						// debugging is on so it is not invisible to us.
+						if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+							error_log( 'FlexiLay: Blocks payment method registration failed: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+						}
 					}
 				}
 			);
