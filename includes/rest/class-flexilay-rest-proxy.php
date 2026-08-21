@@ -589,6 +589,15 @@ final class Flexilay_Woo_Rest_Proxy {
 			),
 			'wp-admin'
 		);
+
+		// Mirror the saved branding mode locally right away so the checkout lockup
+		// switches on this save rather than on the next admin status poll. The
+		// backend response carries the merged settings, so mirror what it accepted
+		// (not what was sent).
+		if ( ! empty( $out['ok'] ) && isset( $out['settings']['branding']['mode'] ) && is_string( $out['settings']['branding']['mode'] ) ) {
+			Flexilay_Woo_Options::set_branding_mode( $out['settings']['branding']['mode'] );
+		}
+
 		return rest_ensure_response( $out );
 	}
 

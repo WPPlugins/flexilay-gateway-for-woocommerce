@@ -1,5 +1,8 @@
 *** FlexiLay Layby & Payments Changelog ***
 
+2026-08-21 - version 1.4.3
+* Added - Checkout Branding setting on the FlexiLay Settings tab: choose LayBy or Lay-A-Way wording for your customers. The choice is saved to your FlexiLay account, so checkout, plan setup and plan pages all use it.
+
 2026-08-04 - version 1.4.2
 * Added - Checkout now shows the "LayBy powered by FlexiLay" or "Lay-A-Way powered by FlexiLay" lockup beside the payment method, on both the classic and block-based checkouts. It follows the branding mode set in the FlexiLay dashboard.
 * Changed - Default payment method description is now "Pay over instalments with LayBy" (or Lay-A-Way) instead of naming a fixed number of payments. Customised titles and descriptions are untouched.

@@ -1174,6 +1174,10 @@ function Settings() {
 
   var _e = useState(!!cfg.enableCrisp), enableCrisp = _e[0], setEnableCrisp = _e[1];
 
+  // Customer-facing branding mode. FlexiLay owns this setting (settings.branding.mode);
+  // WooCommerce stores may pick LayBy or Lay-A-Way.
+  var _f = useState('layby'), brandingMode = _f[0], setBrandingMode = _f[1];
+
   function load() {
     setErr(null);
     return fetchJSON('/settings').then(function (r) {
@@ -1198,6 +1202,9 @@ function Settings() {
       var pEnabled = (p.enabled !== false);
       var pMin = (typeof p.min === 'number') ? p.min : 4;
       var pMax = (typeof p.max === 'number') ? p.max : 12;
+
+      var br = (s.branding && typeof s.branding === 'object') ? s.branding : {};
+      setBrandingMode(br.mode === 'layaway' ? 'layaway' : 'layby');
 
       var dm = (s.demoMode && typeof s.demoMode === 'object') ? s.demoMode : {};
       var dmEnabled = !!dm.enabled;
@@ -1260,6 +1267,7 @@ function Settings() {
       deposit: { enabled: !!form.depositEnabled, min: Number(form.depositMin || 10), max: Number(form.depositMax || 50) },
       frequencies: { weekly: !!form.freqWeekly, fortnightly: !!form.freqFortnightly, monthly: !!form.freqMonthly },
       payments: { enabled: !!form.paymentsEnabled, min: Number(form.minPayments || 4), max: Number(form.maxPayments || 12) },
+      branding: { mode: brandingMode === 'layaway' ? 'layaway' : 'layby' },
       demoMode: { enabled: !!form.demoEnabled, until: null },
     };
 
@@ -1330,6 +1338,20 @@ function Settings() {
             h('input', { type: 'checkbox', checked: !!form.passFeesToCustomer, onChange: function(){ update('passFeesToCustomer', !form.passFeesToCustomer); } }),
             h('span', null, 'Add FlexiLay and card fees onto customer payments')
           ),
+
+          h('div', { style:{height:12} }),
+          h('h3', { className: 'flexilay-h3' }, 'Checkout Branding'),
+          h('div', { className:'flexilay-row', style:{ marginTop: 6 } },
+            h('label', { className:'flexilay-check' },
+              h('input', { type:'radio', name:'flexilay_branding_mode', checked: brandingMode === 'layby', onChange: function(){ setBrandingMode('layby'); } }),
+              h('span', null, 'LayBy')
+            ),
+            h('label', { className:'flexilay-check' },
+              h('input', { type:'radio', name:'flexilay_branding_mode', checked: brandingMode === 'layaway', onChange: function(){ setBrandingMode('layaway'); } }),
+              h('span', null, 'Lay-A-Way')
+            )
+          ),
+          h('p', { className:'flexilay-small' }, 'The wording and logo customers see at checkout and on their FlexiLay plan pages.'),
 
           h('div', { style:{height:12} }),
           h('h3', { className: 'flexilay-h3' }, 'Add FlexiLay Support'),

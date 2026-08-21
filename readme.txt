@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,9 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.3 =
+* **Choose LayBy or Lay-A-Way wording:** A new Checkout Branding setting on the FlexiLay Settings tab lets you pick the term your customers see. The choice is saved to your FlexiLay account, so checkout, plan setup and plan pages all match.
 
 = 1.4.2 =
 * **Your FlexiLay branding now shows at checkout:** The payment method displays the "LayBy powered by FlexiLay" or "Lay-A-Way powered by FlexiLay" logo, matching whichever wording you have chosen in your FlexiLay dashboard. Works on both the classic checkout and the newer block-based checkout.
