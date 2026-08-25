@@ -147,6 +147,12 @@ class Flexilay_WC_Gateway extends WC_Payment_Gateway {
 			);
 		}
 
+		// Optional complete-by deadline: earliest per-product "must be paid by"
+		// date across the order (see Flexilay_Woo_Product_Fields).
+		$complete_by = class_exists( 'Flexilay_Woo_Product_Fields' )
+			? Flexilay_Woo_Product_Fields::earliest_for_order( $order )
+			: '';
+
 		$payload = array(
 			'shopDomain'         => $shop_domain,
 			'amountCents'        => $amount_cents,
@@ -172,6 +178,10 @@ class Flexilay_WC_Gateway extends WC_Payment_Gateway {
 				'checkoutUrl'      => wc_get_checkout_url(),
 			),
 		);
+
+		if ( '' !== $complete_by ) {
+			$payload['completeBy'] = $complete_by;
+		}
 
 		// Check merchant is paired before proceeding
 		$api_key = Flexilay_Woo_Options::get_api_key();

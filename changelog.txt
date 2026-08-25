@@ -1,5 +1,8 @@
 *** FlexiLay Layby & Payments Changelog ***
 
+2026-08-25 - version 1.4.4
+* Added - Per-product "FlexiLay: must be paid by" date field (product edit, General tab). At checkout the earliest date across the order's items is sent to FlexiLay as the plan's complete-by deadline: instalment options compress to fit before the date, or fall back to a single pay-in-full payment. Blank = no deadline; past dates are ignored.
+
 2026-08-21 - version 1.4.3
 * Added - Checkout Branding setting on the FlexiLay Settings tab: choose LayBy or Lay-A-Way wording for your customers. The choice is saved to your FlexiLay account, so checkout, plan setup and plan pages all use it.
 
