@@ -1336,7 +1336,7 @@ function Settings() {
           h('h3', { className: 'flexilay-h3' }, 'Fees'),
           h('label', { className: 'flexilay-check' },
             h('input', { type: 'checkbox', checked: !!form.passFeesToCustomer, onChange: function(){ update('passFeesToCustomer', !form.passFeesToCustomer); } }),
-            h('span', null, 'Add FlexiLay and card fees onto customer payments')
+            h('span', null, 'Charge the customer one service fee on their first payment (FlexiLay fee + card processing, shown as a single service fee line)')
           ),
 
           h('div', { style:{height:12} }),

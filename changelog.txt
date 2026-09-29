@@ -1,5 +1,8 @@
 *** FlexiLay Layby & Payments Changelog ***
 
+2026-09-30 - version 1.4.5
+* Changed - Fees toggle reworded to "Charge the customer one service fee on their first payment". The FlexiLay fee and card processing are presented to the customer as a single "LayBy service fee" / "Lay-A-Way service fee" line (per Checkout Branding), never itemised as separate FlexiLay or card fees. Amounts unchanged.
+
 2026-08-25 - version 1.4.4
 * Added - Per-product "FlexiLay: must be paid by" date field (product edit, General tab). At checkout the earliest date across the order's items is sent to FlexiLay as the plan's complete-by deadline: instalment options compress to fit before the date, or fall back to a single pay-in-full payment. Blank = no deadline; past dates are ignored.
 

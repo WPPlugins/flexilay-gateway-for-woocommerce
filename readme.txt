@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.4
+Stable tag: 1.4.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,9 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.5 =
+* **Fees setting reworded:** The Fees toggle now reads "Charge the customer one service fee on their first payment". When it is on, the FlexiLay fee and card processing are combined into a single line on the customer's first payment — shown as "LayBy service fee" or "Lay-A-Way service fee" to match your Checkout Branding — and never itemised as separate FlexiLay or card fees. Amounts are unchanged.
 
 = 1.4.4 =
 * **Per-product payment deadline:** A new "FlexiLay: must be paid by" date on the product edit screen (General tab) for tickets, events and other date-sensitive items. Customers' instalment options are limited so the plan is fully paid on or before that date — if the date is too close for instalments, they simply pay in full. When a cart mixes items, the earliest date across all items applies. Leave it blank for no deadline.
