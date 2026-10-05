@@ -1,5 +1,8 @@
 *** FlexiLay Layby & Payments Changelog ***
 
+2026-10-05 - version 1.4.6
+* Added - "Checkout Look" panel on the FlexiLay Settings tab: logo, square mark, background photo and brand colour shown on the FlexiLay checkout, with upload / use-detected / refresh-from-store controls and an on/off switch. Proxies the FlexiLay account's /api/merchant/branding endpoints (new REST routes flexilay/v1/branding[/upload|/reset|/refresh]). WooCommerce stores previously had no way to see or change these.
+
 2026-09-30 - version 1.4.5
 * Changed - Fees toggle reworded to "Charge the customer one service fee on their first payment". The FlexiLay fee and card processing are presented to the customer as a single "LayBy service fee" / "Lay-A-Way service fee" line (per Checkout Branding), never itemised as separate FlexiLay or card fees. Amounts unchanged.
 

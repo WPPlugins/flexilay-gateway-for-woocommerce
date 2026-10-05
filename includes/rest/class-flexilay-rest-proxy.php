@@ -108,6 +108,53 @@ final class Flexilay_Woo_Rest_Proxy {
 				),
 			)
 		);
+		// Checkout Look (logo, square mark, background photo, brand colour on
+		// the FlexiLay-hosted checkout). Thin pass-throughs to the FlexiLay
+		// account's /api/merchant/branding endpoints — the backend owns the
+		// images and every control saves immediately on its own.
+		register_rest_route(
+			'flexilay/v1',
+			'/branding',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => array( __CLASS__, 'perm_manage_woo' ),
+					'callback'            => array( __CLASS__, 'get_branding' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => array( __CLASS__, 'perm_manage_woo' ),
+					'callback'            => array( __CLASS__, 'post_branding' ),
+				),
+			)
+		);
+		register_rest_route(
+			'flexilay/v1',
+			'/branding/upload',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => array( __CLASS__, 'perm_manage_woo' ),
+				'callback'            => array( __CLASS__, 'branding_upload' ),
+			)
+		);
+		register_rest_route(
+			'flexilay/v1',
+			'/branding/reset',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => array( __CLASS__, 'perm_manage_woo' ),
+				'callback'            => array( __CLASS__, 'branding_reset' ),
+			)
+		);
+		register_rest_route(
+			'flexilay/v1',
+			'/branding/refresh',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => array( __CLASS__, 'perm_manage_woo' ),
+				'callback'            => array( __CLASS__, 'branding_refresh' ),
+			)
+		);
 		register_rest_route(
 			'flexilay/v1',
 			'/onboarding/register',
@@ -599,6 +646,139 @@ final class Flexilay_Woo_Rest_Proxy {
 		}
 
 		return rest_ensure_response( $out );
+	}
+
+	/* ---------------- Checkout Look (branding) ---------------- */
+
+	/**
+	 * Image URLs in the branding panel are root-relative to the FlexiLay host
+	 * (/proxy/merchant-assets/...). wp-admin lives on the store's own domain,
+	 * so prefix them with the API base before the admin app renders them.
+	 */
+	private static function absolutise_branding_urls( array $out ): array {
+		if ( empty( $out['branding'] ) || ! is_array( $out['branding'] ) ) {
+			return $out;
+		}
+		$base = rtrim( Flexilay_Woo_Options::get_api_base(), '/' );
+		foreach ( array( 'logo', 'square', 'hero' ) as $slot ) {
+			if ( isset( $out['branding'][ $slot ]['url'] ) && is_string( $out['branding'][ $slot ]['url'] ) ) {
+				$url = $out['branding'][ $slot ]['url'];
+				if ( $url !== '' && $url[0] === '/' ) {
+					$out['branding'][ $slot ]['url'] = $base . $url;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Hand a branding response back to the admin app. A backend refusal
+	 * (ok:false — bad hex, oversize upload, unsupported type…) becomes a REST
+	 * error carrying the backend's message, so apiFetch rejects and the panel
+	 * shows it verbatim instead of silently rendering nothing.
+	 */
+	private static function branding_response( $out ) {
+		if ( ! is_array( $out ) ) {
+			return self::wp_error( 'flexilay_branding', 'FlexiLay did not answer. Please try again.', 502 );
+		}
+		if ( empty( $out['ok'] ) ) {
+			$http   = isset( $out['_http'] ) ? (int) $out['_http'] : 0;
+			$status = ( $http >= 400 && $http < 600 ) ? $http : 502;
+			$msg    = isset( $out['error'] ) && is_string( $out['error'] ) && $out['error'] !== ''
+				? $out['error']
+				: 'Could not update checkout branding right now.';
+			// A signature FlexiLay refuses answers with a redirect to its login
+			// page, which the HTTP client follows to HTML (non_json_response).
+			if ( $status === 401 || $status === 403 || $msg === 'non_json_response' ) {
+				$msg = 'FlexiLay rejected this request. Re-pair the plugin from the Onboarding tab, then try again.';
+			}
+			return self::wp_error( 'flexilay_branding', $msg, $status );
+		}
+		unset( $out['_http'] );
+		return rest_ensure_response( self::absolutise_branding_urls( $out ) );
+	}
+
+	public static function get_branding( WP_REST_Request $req ) {
+		$out = Flexilay_Woo_Node_Client::request( 'GET', '/api/merchant/branding', array(), 'wp-admin' );
+		return self::branding_response( $out );
+	}
+
+	/** { enabled?: bool, brandColor?: "#rrggbb", sourceUrl?: "https://…" | "" } */
+	public static function post_branding( WP_REST_Request $req ) {
+		$body = $req->get_json_params();
+		if ( ! is_array( $body ) ) {
+			$body = array();
+		}
+		$payload = array();
+		if ( array_key_exists( 'enabled', $body ) ) {
+			$payload['enabled'] = (bool) $body['enabled'];
+		}
+		if ( isset( $body['brandColor'] ) && is_string( $body['brandColor'] ) ) {
+			$payload['brandColor'] = sanitize_text_field( $body['brandColor'] );
+		}
+		if ( array_key_exists( 'sourceUrl', $body ) && is_string( $body['sourceUrl'] ) ) {
+			$payload['sourceUrl'] = esc_url_raw( trim( $body['sourceUrl'] ) );
+		}
+		if ( empty( $payload ) ) {
+			return self::wp_error( 'invalid_branding', 'Nothing to update.', 400 );
+		}
+		$out = Flexilay_Woo_Node_Client::request( 'POST', '/api/merchant/branding', array( 'body' => $payload ), 'wp-admin' );
+		return self::branding_response( $out );
+	}
+
+	/**
+	 * { slot: "logo"|"square"|"hero", dataUrl: "data:image/…;base64,…" }
+	 * The image travels as a data: URL inside JSON (the backend has no
+	 * multipart parser); the admin app caps files at 5 MB before encoding.
+	 */
+	public static function branding_upload( WP_REST_Request $req ) {
+		$body = $req->get_json_params();
+		$slot = is_array( $body ) && isset( $body['slot'] ) ? sanitize_key( (string) $body['slot'] ) : '';
+		$data = is_array( $body ) && isset( $body['dataUrl'] ) && is_string( $body['dataUrl'] ) ? $body['dataUrl'] : '';
+		if ( ! in_array( $slot, array( 'logo', 'square', 'hero' ), true ) ) {
+			return self::wp_error( 'invalid_slot', 'Unknown image slot.', 400 );
+		}
+		if ( strpos( $data, 'data:image/' ) !== 0 ) {
+			return self::wp_error( 'invalid_image', 'Please choose a PNG, JPEG, WebP or SVG image.', 400 );
+		}
+		$out = Flexilay_Woo_Node_Client::request(
+			'POST',
+			'/api/merchant/branding/upload',
+			array(
+				'body'    => array(
+					'slot'    => $slot,
+					'dataUrl' => $data,
+				),
+				'timeout' => 60,
+			),
+			'wp-admin'
+		);
+		return self::branding_response( $out );
+	}
+
+	/** { what: "logo"|"square"|"hero"|"brandColor" } — drop the merchant's override, back to what was detected. */
+	public static function branding_reset( WP_REST_Request $req ) {
+		$body = $req->get_json_params();
+		$what = is_array( $body ) && isset( $body['what'] ) ? sanitize_text_field( (string) $body['what'] ) : '';
+		if ( ! in_array( $what, array( 'logo', 'square', 'hero', 'brandColor' ), true ) ) {
+			return self::wp_error( 'invalid_reset', 'Unknown branding key.', 400 );
+		}
+		$out = Flexilay_Woo_Node_Client::request( 'POST', '/api/merchant/branding/reset', array( 'body' => array( 'what' => $what ) ), 'wp-admin' );
+		return self::branding_response( $out );
+	}
+
+	/** Re-read logo / photo / colour from the store's website. The backend may render the page in a headless browser, so allow well over its ~45 s worst case. */
+	public static function branding_refresh( WP_REST_Request $req ) {
+		$out = Flexilay_Woo_Node_Client::request(
+			'POST',
+			'/api/merchant/branding/refresh',
+			array(
+				'body'    => array(),
+				'timeout' => 90,
+			),
+			'wp-admin'
+		);
+		return self::branding_response( $out );
 	}
 
 	public static function onboarding_register( WP_REST_Request $req ) {

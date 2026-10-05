@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.5
+Stable tag: 1.4.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,9 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.6 =
+* **Checkout Look on the Settings tab:** Your logo, square mark, background photo and brand colour on the FlexiLay checkout are now managed from WooCommerce — the same panel as the FlexiLay dashboard. FlexiLay reads them from your website automatically; replace any image, pick a colour, switch the branding on or off, or press "Refresh from my store" after a redesign. Previously these were only visible from the FlexiLay dashboard, so WooCommerce stores could not see or change what their customers were shown.
 
 = 1.4.5 =
 * **Fees setting reworded:** The Fees toggle now reads "Charge the customer one service fee on their first payment". When it is on, the FlexiLay fee and card processing are combined into a single line on the customer's first payment — shown as "LayBy service fee" or "Lay-A-Way service fee" to match your Checkout Branding — and never itemised as separate FlexiLay or card fees. Amounts are unchanged.

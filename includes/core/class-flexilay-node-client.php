@@ -68,10 +68,17 @@ final class Flexilay_Woo_Node_Client {
 			$url = add_query_arg( $query, $url );
 		}
 
+		// Per-call timeout for the slow branding calls (headless-browser
+		// re-collection, image uploads); everything else keeps the 25 s default.
+		$timeout = isset( $args['timeout'] ) ? (int) $args['timeout'] : 25;
+		if ( $timeout < 5 ) {
+			$timeout = 25;
+		}
+
 		$req = array(
 			'method'  => $method,
 			'headers' => $hdrs,
-			'timeout' => 25,
+			'timeout' => $timeout,
 		);
 
 		if ( $body !== null ) {

@@ -1151,6 +1151,197 @@ createOpen ? h(comps.Modal, {
     );
   }
 
+// ---------------------------------------------------------------------------
+// Checkout Look (v1.4.6) — the merchant's logo, square mark, background photo
+// and brand colour on the FlexiLay-hosted checkout. The same panel as the
+// FlexiLay dashboard's Settings → Checkout Look; every control saves on its
+// own through flexilay/v1/branding* (never via the Save Settings button).
+// ---------------------------------------------------------------------------
+var BK_SOURCE_LABEL = {
+  wordpress_rest: 'Detected from your WordPress site',
+  site_scrape: 'Detected from your website',
+  rendered_dom: 'Detected from your website',
+  storefront_scrape: 'Detected from your storefront',
+  shopify_storefront: 'Detected from your store',
+  merchant: 'Uploaded by you',
+  detected: 'Detected from your store'
+};
+function bkSourceLabel(src) {
+  if (!src) return '';
+  if (BK_SOURCE_LABEL[src]) return BK_SOURCE_LABEL[src];
+  var first = String(src).split('+')[0];
+  return BK_SOURCE_LABEL[first] || 'Detected from your website';
+}
+var BK_KEY_LABEL = { logoUrl: 'logo', squareLogoUrl: 'square mark', heroUrl: 'background photo', brandColor: 'brand colour', slogan: 'slogan' };
+var BK_SLOTS = [
+  { slot: 'logo',   name: 'Logo',             hint: 'Wide logo, transparent background works best' },
+  { slot: 'square', name: 'Square mark',      hint: 'Used as the item thumbnail when there is no product photo' },
+  { slot: 'hero',   name: 'Background photo', hint: 'Landscape photo behind the header' }
+];
+
+function CheckoutLook(props) {
+  var brandingMode = props.brandingMode;
+  var _a = useState(null), bk = _a[0], setBk = _a[1];
+  var _b = useState({ msg: '', err: false }), status = _b[0], setStatus = _b[1];
+  var _c = useState(false), busy = _c[0], setBusy = _c[1];
+  var _d = useState('#2563eb'), hex = _d[0], setHex = _d[1];
+  var _e = useState(''), source = _e[0], setSource = _e[1];
+  var fileRefs = { logo: useRef(null), square: useRef(null), hero: useRef(null) };
+
+  function errMsg(e) { return String(e && e.message ? e.message : (e || 'Request failed')); }
+  function apply(r) {
+    var b = r && r.branding;
+    if (!b || typeof b !== 'object') return;
+    setBk(b);
+    setHex(b.brandColor || '#2563eb');
+    setSource(b.sourceUrl || '');
+  }
+  function load() {
+    return fetchJSON('/branding').then(function (r) {
+      apply(r);
+      setStatus({ msg: '', err: false });
+    }).catch(function (e) {
+      setStatus({ msg: 'Could not load checkout branding — ' + errMsg(e), err: true });
+    });
+  }
+  useEffect(function () { load(); }, []);
+
+  function post(path, data, busyMsg) {
+    setBusy(true);
+    setStatus({ msg: busyMsg || 'Saving…', err: false });
+    return fetchJSON(path, { method: 'POST', data: data || {} }).then(function (r) {
+      apply(r);
+      setStatus({ msg: '', err: false });
+      setBusy(false);
+      return r;
+    }).catch(function (e) {
+      setStatus({ msg: errMsg(e), err: true });
+      setBusy(false);
+      return null;
+    });
+  }
+  function upload(slot, file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { setStatus({ msg: 'That file is over 5 MB — please use a smaller image.', err: true }); return; }
+    if (typeof FileReader === 'undefined') { setStatus({ msg: 'Uploads are not supported in this browser.', err: true }); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      post('/branding/upload', { slot: slot, dataUrl: String(reader.result) }, 'Uploading…');
+    };
+    reader.onerror = function () { setStatus({ msg: 'Could not read that file.', err: true }); };
+    reader.readAsDataURL(file);
+  }
+  function applyColor() {
+    var v = String(hex || '').trim();
+    if (!/^#[0-9a-fA-F]{6}$/.test(v)) { setStatus({ msg: 'Colour must be a hex value like #0088f5', err: true }); return; }
+    post('/branding', { brandColor: v });
+  }
+  function refresh() {
+    post('/branding/refresh', {}, 'Reading your store — this can take up to a minute…').then(function (d) {
+      if (!d) return;
+      var r = d.refreshed || {};
+      if (r.skipped === 'no_site_url') { setStatus({ msg: 'Nothing to read yet: this account has no website on file. Enter it above and press "Use this website", or upload your logo and photo.', err: true }); return; }
+      if (r.skipped === 'fresh') { setStatus({ msg: 'Checked recently — nothing to do.', err: false }); return; }
+      if (r.ok === false) { setStatus({ msg: 'We couldn’t read your store: ' + (r.error || 'site unreachable') + '. Check the website above, or upload your logo and photo.', err: true }); return; }
+      var changed = (r.changed || []).map(function (k) { return BK_KEY_LABEL[k]; }).filter(Boolean);
+      setStatus({ msg: changed.length ? 'Updated from your store: ' + changed.join(', ') + '.' : 'Read your store — nothing new to pull in. Anything you uploaded yourself is left as is.', err: false });
+    });
+  }
+  function useWebsite() {
+    var v = String(source || '').trim();
+    post('/branding', { sourceUrl: v }).then(function (d) {
+      if (!d) return;
+      if (!v) { setStatus({ msg: 'Website cleared — we’ll read from your store address again.', err: false }); return; }
+      refresh();
+    });
+  }
+
+  var b = bk || {};
+  var title = brandingMode === 'layaway' ? 'Put it on Lay-A-Way' : 'Put it on LayBy';
+  var sourceHint = b.siteUrl
+    ? 'Currently reading ' + b.siteUrl
+    : 'We don’t have a website for this account yet — enter it above, or upload your logo and photo below.';
+  var fetched = (b.auto && b.auto.fetchedAt)
+    ? 'Last checked ' + new Date(b.auto.fetchedAt).toLocaleDateString()
+    : ((b.auto && b.auto.lastError) ? 'Could not read your store last time — try refresh' : '');
+
+  return h('div', { className: 'flexilay-bk' },
+    h('h3', { className: 'flexilay-h3' }, 'Checkout Look'),
+    h('p', { className: 'flexilay-small' }, 'Your logo, colour and a background photo on the customer payment page — picked up from your website automatically. Replace anything here; what you upload is never overwritten.'),
+
+    h('div', { className: 'flexilay-bk-prev', style: { '--bk-brand': b.brandColor || '#2563eb' } },
+      (b.hero && b.hero.url) ? h('img', { className: 'bg', alt: '', src: b.hero.url }) : null,
+      (b.logo && b.logo.url)
+        ? h('img', { className: 'lg', alt: b.storeName || '', src: b.logo.url })
+        : h('span', { className: 'lgtxt' }, b.storeName || ''),
+      h('div', { className: 'ttl' }, title),
+      h('div', { className: 'sub' }, 'How the top of your checkout looks'),
+      h('span', { className: 'swatch' }, h('i', null), h('span', null, b.brandColor || ''))
+    ),
+
+    h('div', { className: 'flexilay-bk-grid' },
+      BK_SLOTS.map(function (d) {
+        var s = b[d.slot] || {};
+        return h('div', { className: 'flexilay-bk-tile', key: d.slot },
+          h('div', { className: 'th' + (d.slot === 'hero' ? ' hero' : '') },
+            s.url ? h('img', { src: s.url, alt: '' }) : h('span', { className: 'none' }, 'Nothing yet')
+          ),
+          h('div', null,
+            h('div', { className: 'nm' }, d.name),
+            h('div', { className: 'src' + (s.source === 'merchant' ? ' mine' : '') }, bkSourceLabel(s.source))
+          ),
+          h('div', { className: 'acts' },
+            h(comps.Button, { isSecondary: true, isSmall: true, disabled: busy, onClick: function () { var el = fileRefs[d.slot].current; if (el) el.click(); } }, 'Replace'),
+            (s.overridden && s.detectedAvailable)
+              ? h(comps.Button, { isTertiary: true, isSmall: true, disabled: busy, onClick: function () { post('/branding/reset', { what: d.slot }, 'Restoring…'); } }, 'Use detected')
+              : null
+          ),
+          h('input', {
+            type: 'file',
+            accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
+            ref: fileRefs[d.slot],
+            style: { display: 'none' },
+            'aria-label': d.name + ' file',
+            onChange: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; upload(d.slot, f); }
+          }),
+          h('div', { className: 'flexilay-small' }, d.hint)
+        );
+      })
+    ),
+
+    h('div', { className: 'flexilay-bk-color' },
+      h('span', { className: 'flexilay-small', style: { fontWeight: 600 } }, 'Brand colour'),
+      h('input', { type: 'color', value: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#2563eb', 'aria-label': 'Brand colour', onChange: function (e) { setHex(e.target.value); } }),
+      h('input', { type: 'text', className: 'flexilay-num flexilay-mono', value: hex, maxLength: 7, 'aria-label': 'Brand colour hex', onChange: function (e) { setHex(e.target.value); } }),
+      h(comps.Button, { isSecondary: true, isSmall: true, disabled: busy, onClick: applyColor }, 'Apply'),
+      b.brandColorOverridden
+        ? h(comps.Button, { isTertiary: true, isSmall: true, disabled: busy, onClick: function () { post('/branding/reset', { what: 'brandColor' }, 'Restoring…'); } }, 'Use detected')
+        : null
+    ),
+
+    h('label', { className: 'flexilay-check', style: { marginTop: 10 } },
+      h('input', { type: 'checkbox', checked: b.enabled !== false, disabled: busy || !bk, onChange: function (e) { post('/branding', { enabled: !!e.target.checked }); } }),
+      h('span', null, 'Show my branding on the checkout')
+    ),
+
+    h('div', { style: { marginTop: 12 } },
+      h('div', { className: 'flexilay-small', style: { fontWeight: 600, marginBottom: 4 } }, 'Website we read your branding from'),
+      h('div', { className: 'flexilay-row' },
+        h('input', { type: 'url', className: 'flexilay-input', placeholder: 'https://your-store.com', value: source, 'aria-label': 'Website to read branding from', onChange: function (e) { setSource(e.target.value); } }),
+        h(comps.Button, { isSecondary: true, isSmall: true, disabled: busy, onClick: useWebsite }, 'Use this website')
+      ),
+      h('p', { className: 'flexilay-small', style: { marginTop: 4 } }, sourceHint)
+    ),
+
+    h('div', { className: 'flexilay-row', style: { marginTop: 10 } },
+      h(comps.Button, { isSecondary: true, isSmall: true, disabled: busy, onClick: refresh }, 'Refresh from my store'),
+      h('span', { className: 'flexilay-small' }, fetched)
+    ),
+
+    h('div', { className: 'flexilay-bk-status' + (status.err ? ' is-err' : '') }, status.msg || '')
+  );
+}
+
 function Settings() {
   var _a = useState(null), data = _a[0], setData = _a[1];
   var _b = useState(null), err = _b[0], setErr = _b[1];
@@ -1398,6 +1589,12 @@ function Settings() {
             h('input', { type:'number', min:1, max:52, value: String(form.maxPayments), onChange: function(e){ update('maxPayments', e.target.value); }, className:'flexilay-num' })
           )
         )
+      )
+    ),
+
+    h('div', { className:'flexilay-settings-section' },
+      h(Card, null,
+        h(CheckoutLook, { brandingMode: brandingMode })
       )
     ),
 
