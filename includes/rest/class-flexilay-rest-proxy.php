@@ -382,6 +382,43 @@ final class Flexilay_Woo_Rest_Proxy {
 
 		$status = strtolower( $status );
 
+		// FlexiLay retries a delivery it could not confirm, so the same one can
+		// arrive twice — apply each delivery once.
+		$delivery_id = isset( $body['deliveryId'] ) ? sanitize_text_field( (string) $body['deliveryId'] ) : '';
+		if ( $delivery_id !== '' ) {
+			$seen = $order->get_meta( '_flexilay_deliveries' );
+			$seen = is_array( $seen ) ? $seen : array();
+			if ( in_array( $delivery_id, $seen, true ) ) {
+				return rest_ensure_response(
+					array(
+						'ok'      => true,
+						'status'  => $status,
+						'skipped' => 'duplicate',
+					)
+				);
+			}
+			$seen[] = $delivery_id;
+			$order->update_meta_data( '_flexilay_deliveries', array_slice( $seen, -20 ) );
+		}
+
+		// A retried status can land after a newer one — never let an older
+		// status (e.g. "active") override a newer one (e.g. "completed").
+		$occurred_at = isset( $body['occurredAt'] ) ? strtotime( (string) $body['occurredAt'] ) : false;
+		if ( 'charge_refunded' !== $status && $occurred_at ) {
+			$applied_at = (int) $order->get_meta( '_flexilay_status_at' );
+			if ( $applied_at && $occurred_at < $applied_at ) {
+				$order->save();
+				return rest_ensure_response(
+					array(
+						'ok'      => true,
+						'status'  => $status,
+						'skipped' => 'stale',
+					)
+				);
+			}
+			$order->update_meta_data( '_flexilay_status_at', $occurred_at );
+		}
+
 		// Map FlexiLay plan status to WooCommerce order actions
 		// Mirrors Shopify flow: hold → release → cancel
 		switch ( $status ) {
@@ -458,6 +495,19 @@ final class Flexilay_Woo_Rest_Proxy {
 					$order->update_status( 'refunded', 'FlexiLay: Payment plan was refunded.' );
 				}
 				$order->add_order_note( sprintf( 'FlexiLay plan %s has been refunded.', $plan_id ) );
+				$order->save();
+				break;
+
+			case 'charge_refunded':
+				// One payment was refunded to the customer. The plan carries on and
+				// the amount is owed again, so the order total and status stay as
+				// they are — record it for the merchant.
+				$amount_cents = isset( $body['amountCents'] ) ? (int) $body['amountCents'] : 0;
+				$currency     = isset( $body['currency'] ) ? strtoupper( sanitize_text_field( (string) $body['currency'] ) ) : $order->get_currency();
+				$amount_text  = function_exists( 'wc_price' )
+					? html_entity_decode( wp_strip_all_tags( wc_price( $amount_cents / 100, array( 'currency' => $currency ) ) ), ENT_QUOTES, 'UTF-8' )
+					: number_format( $amount_cents / 100, 2 ) . ' ' . $currency;
+				$order->add_order_note( sprintf( 'FlexiLay: %1$s was refunded to the customer for plan %2$s. That amount is owed again and stays on the plan\'s schedule — the order is unchanged.', $amount_text, $plan_id ) );
 				$order->save();
 				break;
 
@@ -797,11 +847,16 @@ final class Flexilay_Woo_Rest_Proxy {
 		$tok  = Flexilay_Woo_Options::ensure_install_token();
 
 		$body = array(
-			'businessName' => get_bloginfo( 'name' ),
-			'contactEmail' => get_option( 'admin_email' ),
-			'contactName'  => wp_get_current_user() ? wp_get_current_user()->display_name : '',
-			'platform'     => 'woocommerce',
-			'siteUrl'      => home_url(),
+			'businessName'  => get_bloginfo( 'name' ),
+			'contactEmail'  => get_option( 'admin_email' ),
+			'contactName'   => wp_get_current_user() ? wp_get_current_user()->display_name : '',
+			'platform'      => 'woocommerce',
+			'siteUrl'       => home_url(),
+			// Where FlexiLay sends plan updates: our own REST URL, right for plain
+			// permalinks and sub-directory installs (1.4.7).
+			'webhookUrl'    => rest_url( 'flexilay/v1/webhooks/plan-status' ),
+			'pluginVersion' => defined( 'FLEXILAY_WOO_PLUGIN_VERSION' ) ? FLEXILAY_WOO_PLUGIN_VERSION : '',
+			'wcVersion'     => defined( 'WC_VERSION' ) ? WC_VERSION : '',
 		);
 
 		$url  = $api_base . '/api/connectors/woocommerce/register';

@@ -2,9 +2,9 @@
 Contributors: flexilay
 Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,11 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.7 =
+* **WordPress 7.2 and WooCommerce 11.3:** Tested with WordPress 7.2 and WooCommerce 11.3.1.
+* **Plan updates are more reliable:** FlexiLay now retries order updates your store did not receive (for example while the site was briefly down), and sends them to the address WordPress gives for this plugin, so they arrive on sites using plain permalinks or installed in a sub-folder. A repeated or out-of-date update is ignored, so an order is never put back on hold after its plan is fully paid.
+* **Refund notes:** When you refund one of a customer's payments, the WooCommerce order gets a note with the amount. The order total and status don't change, because the refunded amount stays on the plan's schedule and is owed again.
 
 = 1.4.6 =
 * **Checkout Look on the Settings tab:** Your logo, square mark, background photo and brand colour on the FlexiLay checkout are now managed from WooCommerce — the same panel as the FlexiLay dashboard. FlexiLay reads them from your website automatically; replace any image, pick a colour, switch the branding on or off, or press "Refresh from my store" after a redesign. Previously these were only visible from the FlexiLay dashboard, so WooCommerce stores could not see or change what their customers were shown.

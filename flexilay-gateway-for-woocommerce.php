@@ -5,7 +5,7 @@
  * Description:       FlexiLay LayBy and Lay-A-Way payment gateway for WooCommerce. Creates a FlexiLay plan and redirects the customer to set up their flexible instalment schedule.
  * Author:            FlexiLay Pty Ltd
  * Author URI:        https://flexilay.com/
- * Version:           1.4.6
+ * Version:           1.4.7
  * Text Domain:       flexilay-gateway-for-woocommerce
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,14 +13,14 @@
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
  * WC requires at least: 8.0
- * WC tested up to:   10.6.2
+ * WC tested up to:   11.3.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FLEXILAY_WOO_PLUGIN_VERSION', '1.4.6' );
+define( 'FLEXILAY_WOO_PLUGIN_VERSION', '1.4.7' );
 define( 'FLEXILAY_WOO_PLUGIN_FILE', __FILE__ );
 define( 'FLEXILAY_WOO_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXILAY_WOO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

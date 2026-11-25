@@ -1,5 +1,11 @@
 *** FlexiLay Layby & Payments Changelog ***
 
+2026-12-08 - version 1.4.7
+* Tweak - Tested up to WordPress 7.2 and WooCommerce 11.3.1.
+* Added - Registration sends the plugin's own plan-status REST URL (rest_url), plugin version and WooCommerce version, so FlexiLay reaches stores on plain permalinks and sub-directory installs.
+* Added - Plan-status webhook ignores a repeated delivery (X-Flexilay-Delivery / deliveryId, last 20 per order) and a status older than the last one applied (occurredAt), since FlexiLay now retries failed deliveries.
+* Added - "charge_refunded" webhook event: an order note with the refunded amount; order status and total unchanged.
+
 2026-10-05 - version 1.4.6
 * Added - "Checkout Look" panel on the FlexiLay Settings tab: logo, square mark, background photo and brand colour shown on the FlexiLay checkout, with upload / use-detected / refresh-from-store controls and an on/off switch. Proxies the FlexiLay account's /api/merchant/branding endpoints (new REST routes flexilay/v1/branding[/upload|/reset|/refresh]). WooCommerce stores previously had no way to see or change these.
 
