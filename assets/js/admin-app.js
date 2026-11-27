@@ -1349,6 +1349,10 @@ function Settings() {
 
   var _d = useState({
     passFeesToCustomer: false,
+    // FlexiLay all-in fee (server's fee.model "allin-2026"): who pays it — store | half | customer.
+    feeModel: 'flat',
+    feeSplit: 'store',
+    feeRates: [],
     depositEnabled: true,
     depositMin: 10,
     depositMax: 50,
@@ -1378,6 +1382,10 @@ function Settings() {
       if (!s || typeof s !== 'object') return r;
 
       var passFees = (s.passFeesToCustomer === true);
+      var fee = (r && r.fee && typeof r.fee === 'object') ? r.fee : {};
+      var feeModel = fee.model === 'allin-2026' ? 'allin-2026' : 'flat';
+      var feeSplit = (['store', 'half', 'customer'].indexOf(fee.split) >= 0) ? fee.split : (passFees ? 'customer' : 'store');
+      var feeRates = Array.isArray(fee.rates) ? fee.rates : [];
 
       var dep = (s.deposit && typeof s.deposit === 'object') ? s.deposit : {};
       var depEnabled = (dep.enabled !== false);
@@ -1419,6 +1427,9 @@ function Settings() {
       setForm(function(prev){
         return Object.assign({}, prev, {
           passFeesToCustomer: passFees,
+          feeModel: feeModel,
+          feeSplit: feeSplit,
+          feeRates: feeRates,
           depositEnabled: depEnabled,
           depositMin: depMin,
           depositMax: depMax,
@@ -1453,8 +1464,11 @@ function Settings() {
     setSaving(true);
     setErr(null);
 
+    var allinFee = form.feeModel === 'allin-2026';
+    var feeSplit = allinFee ? form.feeSplit : (form.passFeesToCustomer ? 'customer' : 'store');
     var settings = {
-      passFeesToCustomer: !!form.passFeesToCustomer,
+      passFeesToCustomer: feeSplit === 'customer',
+      feeSplit: feeSplit,
       deposit: { enabled: !!form.depositEnabled, min: Number(form.depositMin || 10), max: Number(form.depositMax || 50) },
       frequencies: { weekly: !!form.freqWeekly, fortnightly: !!form.freqFortnightly, monthly: !!form.freqMonthly },
       payments: { enabled: !!form.paymentsEnabled, min: Number(form.minPayments || 4), max: Number(form.maxPayments || 12) },
@@ -1525,10 +1539,32 @@ function Settings() {
       h('div', { className: 'flexilay-grid flexilay-grid-2' },
         h(Card, null,
           h('h3', { className: 'flexilay-h3' }, 'Fees'),
-          h('label', { className: 'flexilay-check' },
-            h('input', { type: 'checkbox', checked: !!form.passFeesToCustomer, onChange: function(){ update('passFeesToCustomer', !form.passFeesToCustomer); } }),
-            h('span', null, 'Charge the customer one service fee on their first payment (FlexiLay fee + card processing, shown as a single service fee line)')
-          ),
+          form.feeModel === 'allin-2026'
+            ? h('div', null,
+                h('p', { className:'flexilay-small' }, 'One all-inclusive rate covers card processing and the service fee, set by the order total. Choose who pays it.'),
+                [['store', 'Absorb', 'You pay the fee. It comes out of the deposit payout; your customer pays the order total only.'],
+                 ['half', 'Share', 'You and your customer each pay half. Their half is spread across their payments.'],
+                 ['customer', 'Pass on', 'Your customer pays the fee, spread across their payments.']].map(function (o) {
+                  return h('label', { className: 'flexilay-check', key: o[0] },
+                    h('input', { type: 'radio', name: 'flexilay_fee_split', checked: form.feeSplit === o[0], onChange: function(){ update('feeSplit', o[0]); } }),
+                    h('span', null, h('strong', null, o[1]), ' \u2014 ' + o[2])
+                  );
+                }),
+                form.feeRates.length
+                  ? h('table', { className: 'flexilay-rates', style: { marginTop: 8, borderCollapse: 'collapse' } },
+                      h('thead', null, h('tr', null, h('th', { style:{ textAlign:'left', paddingRight:16 } }, 'Order total'), h('th', { style:{ textAlign:'right' } }, 'Rate'))),
+                      h('tbody', null, form.feeRates.map(function (r, i, all) {
+                        var amt = '$' + Math.round(r.orderCents / 100).toLocaleString('en-AU');
+                        var label = i === 0 ? amt + ' or less' : (i === all.length - 1 ? amt + ' and up' : amt);
+                        return h('tr', { key: r.orderCents }, h('td', { style:{ paddingRight:16 } }, label), h('td', { style:{ textAlign:'right' } }, String(Number(r.ratePct)) + '%'));
+                      }))
+                    )
+                  : null
+              )
+            : h('label', { className: 'flexilay-check' },
+                h('input', { type: 'checkbox', checked: !!form.passFeesToCustomer, onChange: function(){ update('passFeesToCustomer', !form.passFeesToCustomer); } }),
+                h('span', null, 'Charge the customer one service fee on their first payment (FlexiLay fee + card processing, shown as a single service fee line)')
+              ),
 
           h('div', { style:{height:12} }),
           h('h3', { className: 'flexilay-h3' }, 'Checkout Branding'),
