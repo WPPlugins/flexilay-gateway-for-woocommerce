@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.8
+Stable tag: 1.4.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,9 @@ https://flexilay.com/
 6. Customer Plan Details in Admin View
 
 == Changelog ==
+
+= 1.4.9 =
+* **Fees setting tidied:** Every store is now on FlexiLay's all-inclusive rate, so the old "Charge the customer one service fee on their first payment" checkbox has been removed. The Fees setting always shows the three choices — Absorb, Share or Pass on — with the rate table beside them.
 
 = 1.4.8 =
 * **Choose who pays the service fee:** Stores on FlexiLay's all-inclusive rate (one rate covering card processing and the service fee, set by the order total) now choose from three options on the Settings tab — Absorb (you pay it), Share (you and your customer each pay half) or Pass on (your customer pays it). Your customer's share is spread across their payments rather than added to the first one. The rate table is shown beside the choice. Stores not yet on the all-inclusive rate see the same Fees setting as before.

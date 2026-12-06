@@ -1348,9 +1348,7 @@ function Settings() {
   var _c = useState(false), saving = _c[0], setSaving = _c[1];
 
   var _d = useState({
-    passFeesToCustomer: false,
-    // FlexiLay all-in fee (server's fee.model "allin-2026"): who pays it — store | half | customer.
-    feeModel: 'flat',
+    // FlexiLay all-in fee: who pays it — store (Absorb) | half (Share) | customer (Pass on).
     feeSplit: 'store',
     feeRates: [],
     depositEnabled: true,
@@ -1383,7 +1381,6 @@ function Settings() {
 
       var passFees = (s.passFeesToCustomer === true);
       var fee = (r && r.fee && typeof r.fee === 'object') ? r.fee : {};
-      var feeModel = fee.model === 'allin-2026' ? 'allin-2026' : 'flat';
       var feeSplit = (['store', 'half', 'customer'].indexOf(fee.split) >= 0) ? fee.split : (passFees ? 'customer' : 'store');
       var feeRates = Array.isArray(fee.rates) ? fee.rates : [];
 
@@ -1426,8 +1423,6 @@ function Settings() {
 
       setForm(function(prev){
         return Object.assign({}, prev, {
-          passFeesToCustomer: passFees,
-          feeModel: feeModel,
           feeSplit: feeSplit,
           feeRates: feeRates,
           depositEnabled: depEnabled,
@@ -1464,8 +1459,7 @@ function Settings() {
     setSaving(true);
     setErr(null);
 
-    var allinFee = form.feeModel === 'allin-2026';
-    var feeSplit = allinFee ? form.feeSplit : (form.passFeesToCustomer ? 'customer' : 'store');
+    var feeSplit = (['store', 'half', 'customer'].indexOf(form.feeSplit) >= 0) ? form.feeSplit : 'store';
     var settings = {
       passFeesToCustomer: feeSplit === 'customer',
       feeSplit: feeSplit,
@@ -1539,8 +1533,7 @@ function Settings() {
       h('div', { className: 'flexilay-grid flexilay-grid-2' },
         h(Card, null,
           h('h3', { className: 'flexilay-h3' }, 'Fees'),
-          form.feeModel === 'allin-2026'
-            ? h('div', null,
+          h('div', null,
                 h('p', { className:'flexilay-small' }, 'One all-inclusive rate covers card processing and the service fee, set by the order total. Choose who pays it.'),
                 [['store', 'Absorb', 'You pay the fee. It comes out of the deposit payout; your customer pays the order total only.'],
                  ['half', 'Share', 'You and your customer each pay half. Their half is spread across their payments.'],
@@ -1560,10 +1553,6 @@ function Settings() {
                       }))
                     )
                   : null
-              )
-            : h('label', { className: 'flexilay-check' },
-                h('input', { type: 'checkbox', checked: !!form.passFeesToCustomer, onChange: function(){ update('passFeesToCustomer', !form.passFeesToCustomer); } }),
-                h('span', null, 'Charge the customer one service fee on their first payment (FlexiLay fee + card processing, shown as a single service fee line)')
               ),
 
           h('div', { style:{height:12} }),
