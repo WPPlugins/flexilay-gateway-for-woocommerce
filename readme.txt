@@ -4,7 +4,7 @@ Tags: layby, laybuy, payment plan, installment payments, layaway
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.9
+Stable tag: 1.4.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -203,6 +203,9 @@ https://flexilay.com/
 
 == Changelog ==
 
+= 1.4.10 =
+* **Security fix (recommended update):** The pairing check that FlexiLay uses to confirm your site now only answers FlexiLay's own challenge format, so it can no longer be used to sign other messages to your store.
+
 = 1.4.9 =
 * **Fees setting tidied:** Every store is now on FlexiLay's all-inclusive rate, so the old "Charge the customer one service fee on their first payment" checkbox has been removed. The Fees setting always shows the three choices — Absorb, Share or Pass on — with the rate table beside them.
 
@@ -317,6 +320,9 @@ https://flexilay.com/
 * Previous release.
 
 == Upgrade Notice ==
+
+= 1.4.10 =
+Security fix. Please update.
 
 = 1.3.3 =
 Plugin renamed to "FlexiLay Layby & Payments". No functional changes — safe to update.

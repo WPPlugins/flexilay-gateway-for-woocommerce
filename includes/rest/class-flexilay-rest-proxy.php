@@ -301,7 +301,8 @@ final class Flexilay_Woo_Rest_Proxy {
 		$nonce = is_array( $body ) && isset( $body['nonce'] ) ? (string) $body['nonce'] : '';
 		$nonce = trim( $nonce );
 
-		if ( $nonce === '' || strlen( $nonce ) > 256 ) {
+		// Accept only the backend's challenge format: a random hex nonce (48 chars).
+		if ( ! preg_match( '/^[a-f0-9]{32,128}\z/', $nonce ) ) {
 			return rest_ensure_response(
 				array(
 					'ok'    => false,
